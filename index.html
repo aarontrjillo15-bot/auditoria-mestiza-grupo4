@@ -519,7 +519,7 @@
                                 </div>
                                 <div class="form-group-mestiza">
                                     <label>Razón Social (Para Factura CFDI 4.0)</label>
-                                    <input type="text" id="checkoutRazonSocial" class="form-control-mestiza" placeholder="RODRIGO ECHEVERRIA Y LARIOS">
+                                    <input type="text" id="checkoutRazonSocial" class="form-control-mestiza" placeholder="Razón Social / Nombre Comercial">
                                 </div>
 
                                 <!-- Grupo Condicional: 1. A Domicilio (CDMX) -->
@@ -626,20 +626,20 @@
                                 <div id="cardPaymentForm">
                                     <div class="form-group-mestiza">
                                         <label>Número de Tarjeta (16 dígitos)</label>
-                                        <input type="text" id="cardNumberInput" class="form-control-mestiza" placeholder="4152 3134 5678 9010" maxlength="19" oninput="updateCardPreview()" value="4152 8820 9104 3321" required>
+                                        <input type="text" id="cardNumberInput" class="form-control-mestiza" placeholder="•••• •••• •••• ••••" maxlength="19" inputmode="numeric" autocomplete="cc-number" oninput="updateCardPreview()" required>
                                     </div>
                                     <div class="form-group-mestiza">
                                         <label>Nombre del Tarjetahabiente</label>
-                                        <input type="text" id="cardHolderInput" class="form-control-mestiza" placeholder="LIC. RODRIGO ECHEVERRIA" oninput="updateCardPreview()" value="RODRIGO ECHEVERRIA Y LARIOS" required>
+                                        <input type="text" id="cardHolderInput" class="form-control-mestiza" placeholder="NOMBRE DEL TITULAR" autocomplete="cc-name" oninput="updateCardPreview()" required>
                                     </div>
                                     <div class="form-row-two">
                                         <div class="form-group-mestiza">
                                             <label>Vencimiento (MM/AA)</label>
-                                            <input type="text" id="cardExpInput" class="form-control-mestiza" placeholder="12/28" maxlength="5" oninput="updateCardPreview()" value="09/28" required>
+                                            <input type="text" id="cardExpInput" class="form-control-mestiza" placeholder="MM/AA" maxlength="5" autocomplete="cc-exp" oninput="updateCardPreview()" required>
                                         </div>
                                         <div class="form-group-mestiza">
                                             <label>CVC / CVV</label>
-                                            <input type="password" id="cardCvcInput" class="form-control-mestiza" placeholder="892" maxlength="4" value="892" required>
+                                            <input type="password" id="cardCvcInput" class="form-control-mestiza" placeholder="•••" maxlength="4" inputmode="numeric" autocomplete="off" required>
                                         </div>
                                     </div>
                                 </div>
@@ -663,15 +663,15 @@
                                 <!-- Tarjeta simulada animada -->
                                 <div class="credit-card-preview">
                                     <div class="card-chip"></div>
-                                    <div class="card-number-display" id="cardPreviewNumber">4152 8820 9104 3321</div>
+                                    <div class="card-number-display" id="cardPreviewNumber">•••• •••• •••• ••••</div>
                                     <div class="card-meta-flex">
                                         <div>
                                             <span>Titular</span>
-                                            <div class="card-meta-name" id="cardPreviewHolder">RODRIGO ECHEVERRIA</div>
+                                            <div class="card-meta-name" id="cardPreviewHolder">NOMBRE DEL TITULAR</div>
                                         </div>
                                         <div>
                                             <span>Exp</span>
-                                            <div class="card-meta-name" id="cardPreviewExp">09/28</div>
+                                            <div class="card-meta-name" id="cardPreviewExp">MM/AA</div>
                                         </div>
                                     </div>
                                 </div>
