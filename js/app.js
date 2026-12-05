@@ -170,7 +170,7 @@ function setupEventListeners() {
 
 /**
  * Renderiza los platillos filtrados por categoría y búsqueda en el menú.
- * Vulnerabilidad didáctica CWE-79: Inyección en vivo del feedback de búsqueda vía innerHTML.
+ * Remediación VULN-04 (CWE-79 DOM XSS): el feedback de búsqueda se construye con nodos de texto.
  */
 function renderMenuDishes(category, query) {
     var container = document.getElementById('dishesContainer');
@@ -179,13 +179,16 @@ function renderMenuDishes(category, query) {
 
     var sanitizedQuery = query ? query.trim().toLowerCase() : '';
 
-    // Manejo de feedback de búsqueda con DOM XSS deliberado (CWE-79)
+    // Feedback de búsqueda seguro: textContent + createElement, sin innerHTML
     if (feedback) {
         if (sanitizedQuery.length > 0) {
-            feedback.innerHTML = 'Filtrando notas culinarias para: <strong>' + query + '</strong>';
+            feedback.textContent = 'Filtrando notas culinarias para: ';
+            var strongEl = document.createElement('strong');
+            strongEl.textContent = query;
+            feedback.appendChild(strongEl);
             feedback.style.display = 'block';
         } else {
-            feedback.innerHTML = '';
+            feedback.textContent = '';
             feedback.style.display = 'none';
         }
     }
