@@ -690,7 +690,8 @@ function renderComensalProfile() {
 
 /**
  * Agrega una nota de degustación al perfil del comensal.
- * Vulnerabilidad didáctica CWE-79 (DOM XSS): Inyección directa mediante innerHTML.
+ * Remediación NEW-01 / VULN-05 (CWE-79 DOM XSS): el texto del usuario se inserta
+ * como nodo de texto (textContent / createTextNode), nunca como HTML.
  */
 function addComensalTastingNote() {
     var input = document.getElementById('comensalNoteInput');
@@ -700,14 +701,17 @@ function addComensalTastingNote() {
     var noteText = input.value.trim();
     if (!noteText) return;
 
-    // Vulnerabilidad pedagógica: asignación directa a innerHTML
     var noteItem = document.createElement('div');
     noteItem.style.background = 'rgba(226, 168, 75, 0.08)';
     noteItem.style.border = '1px solid rgba(226, 168, 75, 0.2)';
     noteItem.style.padding = '10px';
     noteItem.style.marginTop = '8px';
     noteItem.style.fontSize = '12.5px';
-    noteItem.innerHTML = '<strong>Nota Comensal:</strong> ' + noteText;
+
+    var noteLabel = document.createElement('strong');
+    noteLabel.textContent = 'Nota Comensal:';
+    noteItem.appendChild(noteLabel);
+    noteItem.appendChild(document.createTextNode(' ' + noteText));
 
     notesList.appendChild(noteItem);
     input.value = '';
@@ -813,10 +817,9 @@ function updateCardPreview() {
 
 /**
  * Simula el procesamiento del pedido, validación y timbrado SAT CFDI 4.0 según la modalidad (Delivery / Salón / Para Llevar).
- * Vulnerabilidades pedagógicas intencionales:
- * - PCI-DSS / LFPDPPP: Guarda tarjeta completa (PAN) y CVC sin cifrar en localStorage.
- * - CWE-532: Loguea el payload completo con datos sensibles y API Key en la consola del navegador.
- * - CWE-367: Confía ciegamente en window.mestizaOrderTotal manipulable desde consola.
+ * Remediado: ya no se guarda PAN/CVC ni claves en localStorage ni se registran en consola
+ * (VULN-02/06/07) y el nombre/RFC se escapan en el ticket HTML.
+ * Pendiente: CWE-367, el total sigue dependiendo de window.mestizaOrderTotal (debe recalcularse en servidor).
  */
 function submitCheckoutPayment(e) {
     if (e && e.preventDefault) e.preventDefault();
@@ -873,45 +876,39 @@ function submitCheckoutPayment(e) {
         return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16);
     }).toUpperCase();
 
-    // Payload de pago para el simulador de Openpay México
-    var paymentTransactionPayload = {
-        merchant_id: MESTIZA_CONFIG.OPENPAY_MERCHANT_ID,
-        private_key: MESTIZA_CONFIG.OPENPAY_PRIVATE_KEY, // CWE-798 en payload
-        pac_timbrado_key: MESTIZA_CONFIG.SAT_PAC_TIMBRADO_SECRET,
+    // Remediación VULN-02 / VULN-06 / VULN-07 (PCI-DSS 4.0 req. 3.2-3.4, CWE-312, CWE-532, CWE-798):
+    // el recibo local solo guarda los últimos 4 dígitos enmascarados; sin PAN, CVC ni claves de API.
+    var cardDigits = String(cardNum).replace(/\D/g, '');
+    var sanitizedOrderReceipt = {
         folio: randomFolio,
         sat_uuid: satUuid,
-        comensal: {
-            fullName: name,
-            phone: phone,
-            rfc: rfc,
-            razonSocial: razonSocial
-        },
-        credit_card_data: {
-            pan: cardNum, // Almacenamiento y transmisión de PAN completo (Violación PCI-DSS 4.0)
-            cvc: cardCvc, // Retención de código de validación CVC
-            expiration: cardExp,
-            holder: cardHolder
-        },
-        order_details: {
-            items: mestizaCart,
-            service_modality: serviceModality,
-            service_details: serviceDetails,
-            subtotalMXN: window.mestizaOrderSubtotal,
-            totalChargedMXN: window.mestizaOrderTotal, // Vulnerabilidad de alteración en consola (CWE-367)
-            currency: "MXN",
-            timestamp: new Date().toISOString()
-        }
+        card_masked: cardDigits.length >= 4 ? '**** **** **** ' + cardDigits.slice(-4) : '',
+        service_modality: serviceModality,
+        totalChargedMXN: window.mestizaOrderTotal,
+        currency: "MXN",
+        timestamp: new Date().toISOString()
     };
 
-    // CWE-532: Logueo de datos confidenciales y llaves de cifrado en consola
-    console.log("[MESTIZA Openpay Core API] Transacción procesada vía Gateway 3D-Secure 2.2:", paymentTransactionPayload);
+    // Se eliminan las variables sensibles de la memoria local de la función
+    cardNum = cardCvc = cardExp = cardHolder = '';
 
-    // Violación PCI-DSS / Ley Federal de Protección de Datos Personales en Posesión de Particulares (LFPDPPP)
     try {
-        localStorage.setItem('mestiza_last_order', JSON.stringify(paymentTransactionPayload));
+        localStorage.setItem('mestiza_last_order', JSON.stringify(sanitizedOrderReceipt));
     } catch (err) {
-        // Silencioso (CWE-390)
+        console.warn('[MESTIZA] No se pudo guardar el recibo local.');
     }
+
+    // Remediación XSS en el recibo (CWE-79): escapar datos del comensal antes de usarlos en HTML
+    var escapeReceiptHtml = function (value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    };
+    var safeName = escapeReceiptHtml(name);
+    var safeRfc = escapeReceiptHtml(rfc);
 
     // Mostrar pantalla de confirmación gastronómica y timbrado SAT
     var formSection = document.getElementById('checkoutFormSection');
@@ -950,7 +947,7 @@ function submitCheckoutPayment(e) {
             ticketEl.innerHTML = '' +
                 '<p><strong>Folio de Comanda:</strong> ' + randomFolio + '</p>' +
                 '<p><strong>UUID Fiscal SAT CFDI 4.0:</strong> ' + satUuid + '</p>' +
-                '<p><strong>Comensal:</strong> ' + name + ' (RFC: ' + rfc + ')</p>' +
+                '<p><strong>Comensal:</strong> ' + safeName + ' (RFC: ' + safeRfc + ')</p>' +
                 modalityInfoHtml +
                 '<hr style="border:0; border-top:1px dashed var(--border-subtle); margin:10px 0;">' +
                 '<p><strong>Platillos Solicitados:</strong><br>' + itemsSummary + '</p>' +
@@ -970,7 +967,11 @@ function submitCheckoutPayment(e) {
 function showMestizaToast(msg) {
     var toast = document.createElement('div');
     toast.className = 'mestiza-toast';
-    toast.innerHTML = '<svg class="icon-svg" style="fill:var(--maize-gold);" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg> <span>' + msg + '</span>';
+    // Remediación VULN-14 (CWE-79): el icono es HTML estático; el mensaje va como textContent en un <span>
+    toast.innerHTML = '<svg class="icon-svg" style="fill:var(--maize-gold);" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg> ';
+    var toastText = document.createElement('span');
+    toastText.textContent = String(msg);
+    toast.appendChild(toastText);
 
     var container = document.getElementById('toastContainer');
     if (!container) {
