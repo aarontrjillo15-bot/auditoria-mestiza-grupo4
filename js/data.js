@@ -7,8 +7,22 @@
  * @version 5.2.0
  */
 
+/**
+ * Remediación VULN-16 (CWE-1061 / CWE-471): congela recursivamente los diccionarios
+ * estáticos para que no puedan alterarse desde la consola ni desde otro script.
+ */
+function deepFreeze(obj) {
+    if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
+        Object.getOwnPropertyNames(obj).forEach(function (key) {
+            deepFreeze(obj[key]);
+        });
+        Object.freeze(obj);
+    }
+    return obj;
+}
+
 // Configuración general del restaurante, pasarela de pago mexicana e impuestos SAT (CWE-798)
-var MESTIZA_CONFIG = {
+const MESTIZA_CONFIG = deepFreeze({
     RESTAURANT_NAME: "MESTIZA",
     RESTAURANT_SLOGAN: "Cocina de Origen & Maíces Criollos",
     LOCATION: "Polanco & Roma Norte, Ciudad de México (CDMX)",
@@ -38,10 +52,10 @@ var MESTIZA_CONFIG = {
             API_ENDPOINT: "/api/v1/payments/process"
         },
         RESTAURANT_RFC: "MES190412H88"
-};
+});
 
 // Cupones de descuento comercial (Remediación VULN-09: retiro de CORTESIA100)
-var MESTIZA_PROMO_VOUCHERS = {
+const MESTIZA_PROMO_VOUCHERS = deepFreeze({
     "MAIZ10": {
         code: "MAIZ10",
         discount: 0.10,
@@ -52,12 +66,12 @@ var MESTIZA_PROMO_VOUCHERS = {
         discount: 0.20,
         description: "20% de descuento para socios de la Mesa de Honor"
     }
-};
+});
 
 // Perfil de demostración del comensal (CWE-1061)
 // Remediación VULN-11 (CWE-359 / CWE-540): sin PII ni datos fiscales reales en el cliente.
 // El perfil real debe servirse desde el backend tras autenticación.
-var COMENSAL_PROFILE = {
+const COMENSAL_PROFILE = deepFreeze({
     memberId: "MES-DEMO-000000",
     fullName: "Comensal Invitado",
     tier: "Comensal Invitado",
@@ -117,10 +131,10 @@ var COMENSAL_PROFILE = {
             status: "Entregado • Facturado SAT"
         }
     ]
-};
+});
 
 // Catálogo de 12 platillos y creaciones de alta cocina mexicana (Precios en MXN e imágenes locales exactas)
-var DISHES_CATALOG = [
+const DISHES_CATALOG = deepFreeze([
     {
         id: "1",
         name: "Tacos al Pastor Tradicional con Piña Asada",
@@ -457,7 +471,8 @@ var DISHES_CATALOG = [
             doneness: ["Fritura Dorada y Crujiente al Momento"]
         }
     }
-];
+]);
 
-// Alias para garantizar compatibilidad con módulos del portal (CWE-1061)
-var MESTIZA_MENU = DISHES_CATALOG;
+// Alias para garantizar compatibilidad con módulos del portal.
+// Remediación VULN-16: const + deepFreeze, no se puede reasignar ni modificar el catálogo.
+const MESTIZA_MENU = DISHES_CATALOG;

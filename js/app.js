@@ -40,10 +40,88 @@ function escapeHtml(str) {
 }
 
 /**
+ * Remediación VULN-08 / VULN-09 / VULN-16: reglas y utilitarios de validación defensiva.
+ * Los cálculos usan siempre el catálogo congelado (MESTIZA_MENU) y el diccionario de cupones
+ * congelado (MESTIZA_PROMO_VOUCHERS), nunca valores que puedan alterarse desde la consola.
+ */
+const MESTIZA_MAX_DISCOUNT = 0.30;
+const MESTIZA_ALLOWED_TIPS = Object.freeze([0, 0.10, 0.15, 0.20]);
+const MESTIZA_ALLOWED_MODALITIES = Object.freeze(['delivery', 'dinein', 'pickup']);
+const MESTIZA_ALLOWED_PAYMENT_METHODS = Object.freeze(['card', 'spei']);
+
+function findCatalogDish(dishId) {
+    if (dishId === undefined || dishId === null) return null;
+    var key = String(dishId);
+    return MESTIZA_MENU.find(function (d) { return String(d.id) === key; }) || null;
+}
+
+function sanitizeQuantity(value) {
+    var qty = parseInt(value, 10);
+    if (isNaN(qty) || qty < 1) return 1;
+    return qty > 99 ? 99 : qty;
+}
+
+function getValidatedVoucher() {
+    if (!appliedVoucher || typeof appliedVoucher !== 'object') return null;
+    var official = MESTIZA_PROMO_VOUCHERS[appliedVoucher.code];
+    return (official && official === appliedVoucher) ? official : null;
+}
+
+/**
+ * Calcula el desglose de la comanda con precios de catálogo, descuento acotado al 30 %
+ * y subtotales no negativos. El cobro definitivo debe recalcularse en el backend.
+ */
+function computeOrderTotals() {
+    var subtotal = 0;
+    var lines = mestizaCart.map(function (item) {
+        var dish = findCatalogDish(item && (item.dishId || item.id));
+        var qty = sanitizeQuantity(item && item.quantity);
+        var price = dish ? (Number(dish.priceMXN) || 0) : 0;
+        var lineTotal = Math.max(price * qty, 0);
+        subtotal += lineTotal;
+        return { qty: qty, lineTotal: lineTotal };
+    });
+    subtotal = Math.max(subtotal, 0);
+
+    var deliveryFee = 0;
+    var deliveryLabel = '$0.00 MXN';
+    if (serviceModality === 'delivery') {
+        deliveryFee = (subtotal >= MESTIZA_CONFIG.FREE_DELIVERY_THRESHOLD) ? 0 : MESTIZA_CONFIG.DELIVERY_FEE;
+        deliveryLabel = (deliveryFee === 0) ? 'Cortesía de Origen ($0.00)' : '$' + deliveryFee.toFixed(2) + ' MXN';
+    } else if (serviceModality === 'dinein') {
+        deliveryLabel = 'Mesa en Salón ($0.00)';
+    } else if (serviceModality === 'pickup') {
+        deliveryLabel = 'Para Llevar / Retiro ($0.00)';
+    }
+
+    // Contención VULN-09: solo cupones oficiales y nunca más del 30 %
+    var voucher = getValidatedVoucher();
+    var discountRate = voucher ? Math.min(Math.max(Number(voucher.discount) || 0, 0), MESTIZA_MAX_DISCOUNT) : 0;
+    var discountAmount = subtotal * discountRate;
+
+    var tipRate = MESTIZA_ALLOWED_TIPS.indexOf(selectedTipPercent) !== -1 ? selectedTipPercent : MESTIZA_CONFIG.SUGGESTED_TIP_PERCENT;
+    var tipAmount = subtotal * tipRate;
+
+    return {
+        lines: lines,
+        subtotal: subtotal,
+        iva: subtotal * MESTIZA_CONFIG.TAX_RATE_IVA,
+        deliveryFee: deliveryFee,
+        deliveryLabel: deliveryLabel,
+        voucher: voucher,
+        discountAmount: discountAmount,
+        tipRate: tipRate,
+        tipAmount: tipAmount,
+        total: Math.max(subtotal - discountAmount, 0) + deliveryFee + tipAmount
+    };
+}
+
+/**
  * Alterna la modalidad de servicio: 'delivery' (A Domicilio), 'dinein' (En Salón), 'pickup' (Para Llevar).
  */
 function setServiceModality(modality) {
-    serviceModality = modality || 'delivery';
+    // Remediación VULN-16: solo modalidades conocidas
+    serviceModality = MESTIZA_ALLOWED_MODALITIES.indexOf(modality) !== -1 ? modality : 'delivery';
 
     // Sincronizar tarjetas en el modal de checkout
     var checkoutCards = document.querySelectorAll('#checkoutModalitySelector .modality-card');
@@ -227,6 +305,52 @@ function setupEventListeners() {
             }
         });
     }
+
+    // Remediación VULN-12: delegación de eventos en lugar de manejadores inline (onclick/oninput/onsubmit)
+    document.addEventListener('click', handleMestizaAction);
+
+    ['cardNumberInput', 'cardHolderInput', 'cardExpInput'].forEach(function (id) {
+        var field = document.getElementById(id);
+        if (field) field.addEventListener('input', updateCardPreview);
+    });
+
+    var checkoutForm = document.getElementById('checkoutForm');
+    if (checkoutForm) checkoutForm.addEventListener('submit', submitCheckoutPayment);
+}
+
+/**
+ * Remediación VULN-12 / VULN-16: acciones permitidas para elementos con data-action.
+ * Cada acción valida los datos que lee del DOM antes de invocar la función correspondiente.
+ */
+const MESTIZA_ACTIONS = Object.freeze({
+    'cart-open': function () { toggleCartDrawer(true); },
+    'cart-close': function () { toggleCartDrawer(false); },
+    'comensal-open': function () { toggleComensalDrawer(true); },
+    'comensal-close': function () { toggleComensalDrawer(false); },
+    'dish-open': function (el) { openDishCustomizer(el.getAttribute('data-dish-id')); },
+    'dish-close': function () { closeDishModal(); },
+    'dish-confirm': function () { confirmAddCustomDish(); },
+    'select-corn': function (el) { selectCustomCorn(el.getAttribute('data-value'), el); },
+    'select-salsa': function (el) { selectCustomSalsa(el.getAttribute('data-value'), el); },
+    'select-doneness': function (el) { selectCustomDoneness(el.getAttribute('data-value'), el); },
+    'service-modality': function (el) { setServiceModality(el.getAttribute('data-modality')); },
+    'tip': function (el) { selectTip(parseFloat(el.getAttribute('data-tip')), el); },
+    'voucher-apply': function () { applyVoucherCode(); },
+    'cart-qty': function (el) { updateCartItemQty(parseInt(el.getAttribute('data-index'), 10), parseInt(el.getAttribute('data-delta'), 10)); },
+    'cart-remove': function (el) { removeCartItem(parseInt(el.getAttribute('data-index'), 10)); },
+    'checkout-open': function () { openCheckoutModal(); },
+    'checkout-close': function () { closeCheckoutModal(); },
+    'note-add': function () { addComensalTastingNote(); },
+    'payment-method': function (el) { switchPaymentMethod(el.getAttribute('data-method'), el); }
+});
+
+function handleMestizaAction(e) {
+    var el = (e.target && e.target.closest) ? e.target.closest('[data-action]') : null;
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (!Object.prototype.hasOwnProperty.call(MESTIZA_ACTIONS, action)) return;
+    if (el.tagName === 'A') e.preventDefault();
+    MESTIZA_ACTIONS[action](el, e);
 }
 
 /**
@@ -315,8 +439,8 @@ function renderMenuDishes(category, query) {
         html += '        <span class="dish-currency-label">Precio en Pesos</span>';
         html += '        <span class="dish-price-val">$' + (Number(dish.priceMXN) || 0).toFixed(2) + ' <small style="font-size:12px; font-weight:600; color:var(--text-muted);">MXN</small></span>';
         html += '      </div>';
-        // El id viaja en data-dish-id (escapado) y el manejador inline es estático: sin concatenar datos en JS
-        html += '      <button type="button" class="btn-order-dish" data-dish-id="' + safeId + '" onclick="openDishCustomizer(this.getAttribute(\'data-dish-id\'))">';
+        // El id viaja en data-dish-id (escapado) y el clic se atiende por delegación (data-action)
+        html += '      <button type="button" class="btn-order-dish" data-action="dish-open" data-dish-id="' + safeId + '">';
         html += '        <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>';
         html += '        Personalizar';
         html += '      </button>';
@@ -356,15 +480,15 @@ function openDishCustomizer(dishId) {
     if (modalPrice) modalPrice.textContent = '$' + (Number(dish.priceMXN) || 0).toFixed(2) + ' MXN';
     if (notesInput) notesInput.value = '';
 
-    // Remediación VULN-13: cada opción guarda su valor en data-value (escapado con escapeHtml) y el
-    // manejador inline es estático; ya no se concatena texto del catálogo dentro de código JavaScript.
+    // Remediación VULN-13 / VULN-12: cada opción guarda su valor en data-value (escapado con escapeHtml)
+    // y el clic se atiende por delegación (data-action); no hay código JavaScript en el HTML generado.
     // Poblar opciones de Maíces
     var cornContainer = document.getElementById('cornOptionsContainer');
     if (cornContainer && dish.customOptions && dish.customOptions.cornVarieties) {
         var cornHtml = '';
         dish.customOptions.cornVarieties.forEach(function (corn, idx) {
             var activeClass = (idx === 0) ? 'option-pill active' : 'option-pill';
-            cornHtml += '<div class="' + activeClass + '" data-value="' + escapeHtml(corn) + '" onclick="selectCustomCorn(this.getAttribute(\'data-value\'), this)">';
+            cornHtml += '<div class="' + activeClass + '" data-action="select-corn" data-value="' + escapeHtml(corn) + '">';
             cornHtml += '  <span class="option-title">' + escapeHtml(corn) + '</span>';
             cornHtml += '  <span class="option-desc">Nixtamalización de 14 horas</span>';
             cornHtml += '</div>';
@@ -378,7 +502,7 @@ function openDishCustomizer(dishId) {
         var salsaHtml = '';
         dish.customOptions.salsas.forEach(function (salsa, idx) {
             var activeClass = (idx === 0) ? 'option-pill active' : 'option-pill';
-            salsaHtml += '<div class="' + activeClass + '" data-value="' + escapeHtml(salsa) + '" onclick="selectCustomSalsa(this.getAttribute(\'data-value\'), this)">';
+            salsaHtml += '<div class="' + activeClass + '" data-action="select-salsa" data-value="' + escapeHtml(salsa) + '">';
             salsaHtml += '  <span class="option-title">' + escapeHtml(salsa) + '</span>';
             salsaHtml += '  <span class="option-desc">Molcajeteada en piedra volcánica</span>';
             salsaHtml += '</div>';
@@ -395,7 +519,7 @@ function openDishCustomizer(dishId) {
             var donenessHtml = '';
             dish.customOptions.doneness.forEach(function (done, idx) {
                 var activeClass = (idx === 0) ? 'option-pill active' : 'option-pill';
-                donenessHtml += '<div class="' + activeClass + '" data-value="' + escapeHtml(done) + '" onclick="selectCustomDoneness(this.getAttribute(\'data-value\'), this)">';
+                donenessHtml += '<div class="' + activeClass + '" data-action="select-doneness" data-value="' + escapeHtml(done) + '">';
                 donenessHtml += '  <span class="option-title">' + escapeHtml(done) + '</span>';
                 donenessHtml += '  <span class="option-desc">Cocción precisa a la leña</span>';
                 donenessHtml += '</div>';
@@ -547,7 +671,8 @@ function updateCartBadge() {
 
 /**
  * Renderiza el desglose completo de la comanda, IVA 16% SAT y propina de servicio.
- * Vulnerabilidad didáctica CWE-367: Expone el total en window.mestizaOrderTotal modificable por consola.
+ * Remediación VULN-08 / VULN-09: el desglose sale de computeOrderTotals() (precios de catálogo,
+ * descuento acotado al 30 % y subtotales no negativos); ya no se publica el total en window.
  */
 function renderCartDrawer() {
     var itemsList = document.getElementById('cartItemsList');
@@ -567,14 +692,12 @@ function renderCartDrawer() {
     if (billFooter) billFooter.style.display = 'block';
 
     var html = '';
-    var subtotal = 0;
+    var totals = computeOrderTotals();
 
     mestizaCart.forEach(function (item, index) {
-        // Remediación VULN-08: Cálculo de subtotal con cantidad forzada a entero y precio numérico
-        var itemQty = parseInt(item.quantity, 10) || 1;
-        var itemPrice = Number(item.priceMXN) || 0;
-        var itemTotal = itemPrice * itemQty;
-        subtotal += itemTotal;
+        // Remediación VULN-08: cantidad saneada y precio tomado del catálogo congelado
+        var itemQty = totals.lines[index].qty;
+        var itemTotal = totals.lines[index].lineTotal;
 
         // Remediación VULN-03 (DOM XSS): Escapado contextual riguroso de todas las propiedades
         var safeCorn = escapeHtml(item.corn || '');
@@ -598,10 +721,10 @@ function renderCartDrawer() {
         html += '    <div class="cart-item-custom-tags">' + customDetails + '</div>';
         html += '    <div class="cart-item-price">$' + itemTotal.toFixed(2) + ' MXN</div>';
         html += '    <div class="cart-item-qty">';
-        html += '      <button type="button" class="qty-btn" onclick="updateCartItemQty(' + index + ', -1)" title="Reducir comanda">-</button>';
+        html += '      <button type="button" class="qty-btn" data-action="cart-qty" data-index="' + index + '" data-delta="-1" title="Reducir comanda">-</button>';
         html += '      <span class="qty-val">' + itemQty + '</span>';
-        html += '      <button type="button" class="qty-btn" onclick="updateCartItemQty(' + index + ', 1)" title="Aumentar comanda">+</button>';
-        html += '      <button type="button" class="qty-btn" style="margin-left:auto; width:auto; padding:0 8px; font-size:11px;" onclick="removeCartItem(' + index + ')" title="Eliminar platillo">✕</button>';
+        html += '      <button type="button" class="qty-btn" data-action="cart-qty" data-index="' + index + '" data-delta="1" title="Aumentar comanda">+</button>';
+        html += '      <button type="button" class="qty-btn" style="margin-left:auto; width:auto; padding:0 8px; font-size:11px;" data-action="cart-remove" data-index="' + index + '" title="Eliminar platillo">✕</button>';
         html += '    </div>';
         html += '  </div>';
         html += '</div>';
@@ -609,33 +732,6 @@ function renderCartDrawer() {
 
     itemsList.innerHTML = html;
 
-    // Cálculo fiscal de México: IVA 16% incluido desglosado
-    var ivaAmount = subtotal * MESTIZA_CONFIG.TAX_RATE_IVA;
-    var deliveryFee = 0.00;
-    var deliveryLabel = '$0.00 MXN';
-
-    if (serviceModality === 'delivery') {
-        deliveryFee = (subtotal >= MESTIZA_CONFIG.FREE_DELIVERY_THRESHOLD) ? 0.00 : MESTIZA_CONFIG.DELIVERY_FEE;
-        deliveryLabel = (deliveryFee === 0) ? 'Cortesía de Origen ($0.00)' : '$' + deliveryFee.toFixed(2) + ' MXN';
-    } else if (serviceModality === 'dinein') {
-        deliveryFee = 0.00;
-        deliveryLabel = 'Mesa en Salón ($0.00)';
-    } else if (serviceModality === 'pickup') {
-        deliveryFee = 0.00;
-        deliveryLabel = 'Para Llevar / Retiro ($0.00)';
-    }
-
-    var discountAmount = 0;
-    if (appliedVoucher && appliedVoucher.discount) {
-        discountAmount = subtotal * appliedVoucher.discount;
-    }
-
-    var tipAmount = subtotal * selectedTipPercent;
-    var grandTotal = (subtotal - discountAmount) + deliveryFee + tipAmount;
-
-    // Total consolidado para el flujo de pago
-    window.mestizaOrderSubtotal = subtotal;
-    window.mestizaOrderTotal = grandTotal;
     // Actualización de textos del desglose
     var subtotalEl = document.getElementById('billSubtotalVal');
     var ivaEl = document.getElementById('billIvaVal');
@@ -645,21 +741,21 @@ function renderCartDrawer() {
     var discountEl = document.getElementById('billDiscountVal');
     var totalEl = document.getElementById('billTotalVal');
 
-    if (subtotalEl) subtotalEl.textContent = '$' + subtotal.toFixed(2) + ' MXN';
-    if (ivaEl) ivaEl.textContent = '$' + ivaAmount.toFixed(2) + ' MXN';
-    if (deliveryEl) deliveryEl.textContent = deliveryLabel;
-    if (tipEl) tipEl.textContent = '$' + tipAmount.toFixed(2) + ' MXN (' + Math.round(selectedTipPercent * 100) + '%)';
+    if (subtotalEl) subtotalEl.textContent = '$' + totals.subtotal.toFixed(2) + ' MXN';
+    if (ivaEl) ivaEl.textContent = '$' + totals.iva.toFixed(2) + ' MXN';
+    if (deliveryEl) deliveryEl.textContent = totals.deliveryLabel;
+    if (tipEl) tipEl.textContent = '$' + totals.tipAmount.toFixed(2) + ' MXN (' + Math.round(totals.tipRate * 100) + '%)';
 
     if (discountRow && discountEl) {
-        if (discountAmount > 0) {
+        if (totals.discountAmount > 0 && totals.voucher) {
             discountRow.style.display = 'flex';
-            discountEl.textContent = '-$' + discountAmount.toFixed(2) + ' MXN (' + (appliedVoucher.code) + ')';
+            discountEl.textContent = '-$' + totals.discountAmount.toFixed(2) + ' MXN (' + totals.voucher.code + ')';
         } else {
             discountRow.style.display = 'none';
         }
     }
 
-    if (totalEl) totalEl.textContent = '$' + grandTotal.toFixed(2) + ' MXN';
+    if (totalEl) totalEl.textContent = '$' + totals.total.toFixed(2) + ' MXN';
 
     updateCartBadge();
 }
@@ -668,10 +764,14 @@ function renderCartDrawer() {
  * Modifica la cantidad de porciones en la comanda.
  */
 function updateCartItemQty(index, delta) {
-    if (index < 0 || index >= mestizaCart.length) return;
-    mestizaCart[index].quantity += delta;
-    if (mestizaCart[index].quantity <= 0) {
+    // Remediación VULN-16: índice entero dentro de rango y variación de una porción
+    if (!Number.isInteger(index) || index < 0 || index >= mestizaCart.length) return;
+    if (delta !== 1 && delta !== -1) return;
+    var newQty = sanitizeQuantity(mestizaCart[index].quantity) + delta;
+    if (newQty <= 0) {
         mestizaCart.splice(index, 1);
+    } else {
+        mestizaCart[index].quantity = Math.min(newQty, 99);
     }
     persistCart();
     renderCartDrawer();
@@ -681,7 +781,7 @@ function updateCartItemQty(index, delta) {
  * Elimina un platillo de la comanda.
  */
 function removeCartItem(index) {
-    if (index < 0 || index >= mestizaCart.length) return;
+    if (!Number.isInteger(index) || index < 0 || index >= mestizaCart.length) return;
     mestizaCart.splice(index, 1);
     persistCart();
     renderCartDrawer();
@@ -692,6 +792,8 @@ function removeCartItem(index) {
  * Ajusta el porcentaje de propina sugerida tradicional.
  */
 function selectTip(percent, el) {
+    // Remediación VULN-16: solo porcentajes de propina predefinidos
+    if (MESTIZA_ALLOWED_TIPS.indexOf(percent) === -1) return;
     selectedTipPercent = percent;
     var container = document.getElementById('tipButtonsContainer');
     if (container) {
@@ -725,7 +827,7 @@ function applyVoucherCode() {
         }
 
         appliedVoucher = voucher;
-        showMestizaToast('Cortesía aplicada: ' + escapeHtml(appliedVoucher.description));
+        showMestizaToast('Cortesía aplicada: ' + appliedVoucher.description);
         input.value = '';
         renderCartDrawer();
     } else {
@@ -849,7 +951,7 @@ function openCheckoutModal() {
     if (addressField) addressField.value = addr.calle || '';
     if (rfcField) rfcField.value = billing.rfc || '';
     if (razonSocialField) razonSocialField.value = billing.razonSocial || '';
-    if (totalCheckoutSpan) totalCheckoutSpan.textContent = '$' + (window.mestizaOrderTotal || 0).toFixed(2) + ' MXN';
+    if (totalCheckoutSpan) totalCheckoutSpan.textContent = '$' + computeOrderTotals().total.toFixed(2) + ' MXN';
 
     // Sincronizar la modalidad seleccionada
     setServiceModality(serviceModality);
@@ -882,6 +984,7 @@ function closeCheckoutModal() {
  * Alterna entre métodos de pago mexicanos (Tarjeta bancaria Openpay vs Transferencia SPEI).
  */
 function switchPaymentMethod(method, el) {
+    if (MESTIZA_ALLOWED_PAYMENT_METHODS.indexOf(method) === -1) return;
     var cardForm = document.getElementById('cardPaymentForm');
     var speiForm = document.getElementById('speiPaymentForm');
     var opts = document.querySelectorAll('.payment-method-opt');
@@ -926,10 +1029,12 @@ function updateCardPreview() {
  * Simula el procesamiento del pedido, validación y timbrado SAT CFDI 4.0 según la modalidad (Delivery / Salón / Para Llevar).
  * Remediado: ya no se guarda PAN/CVC ni claves en localStorage ni se registran en consola
  * (VULN-02/06/07) y el nombre/RFC se escapan en el ticket HTML.
- * Pendiente: CWE-367, el total sigue dependiendo de window.mestizaOrderTotal (debe recalcularse en servidor).
+ * VULN-08: el total se recalcula con computeOrderTotals(); el cobro definitivo debe validarse en el servidor.
  */
 function submitCheckoutPayment(e) {
     if (e && e.preventDefault) e.preventDefault();
+
+    var orderTotals = computeOrderTotals();
 
     var name = document.getElementById('checkoutName') ? document.getElementById('checkoutName').value : '';
     var phone = document.getElementById('checkoutPhone') ? document.getElementById('checkoutPhone').value : '';
@@ -991,7 +1096,7 @@ function submitCheckoutPayment(e) {
         sat_uuid: satUuid,
         card_masked: cardDigits.length >= 4 ? '**** **** **** ' + cardDigits.slice(-4) : '',
         service_modality: serviceModality,
-        totalChargedMXN: window.mestizaOrderTotal,
+        totalChargedMXN: orderTotals.total,
         currency: "MXN",
         timestamp: new Date().toISOString()
     };
@@ -1053,7 +1158,7 @@ function submitCheckoutPayment(e) {
                 modalityInfoHtml +
                 '<hr style="border:0; border-top:1px dashed var(--border-subtle); margin:10px 0;">' +
                 '<p><strong>Platillos Solicitados:</strong><br>' + itemsSummary + '</p>' +
-                '<p style="margin-top:8px; font-weight:700; color:var(--maize-gold);">Total Pagado: $' + (window.mestizaOrderTotal || 0).toFixed(2) + ' MXN</p>';
+                '<p style="margin-top:8px; font-weight:700; color:var(--maize-gold);">Total Pagado: $' + orderTotals.total.toFixed(2) + ' MXN</p>';
         }
     }
 
@@ -1093,25 +1198,6 @@ function showMestizaToast(msg) {
 }
 
 // ==========================================================================
-// Exposición de alias en window para compatibilidad estricta con eventos inline
+// Remediación VULN-12 / VULN-16: se retiraron los alias en window que existían solo para los
+// manejadores inline; los eventos se atienden por delegación (handleMestizaAction).
 // ==========================================================================
-window.openDishCustomizer = openDishCustomizer;
-window.closeDishModal = closeDishModal;
-window.selectCustomCorn = selectCustomCorn;
-window.selectCustomSalsa = selectCustomSalsa;
-window.selectCustomDoneness = selectCustomDoneness;
-window.confirmAddCustomDish = confirmAddCustomDish;
-window.toggleCartDrawer = toggleCartDrawer;
-window.toggleComensalDrawer = toggleComensalDrawer;
-window.updateCartItemQty = updateCartItemQty;
-window.removeCartItem = removeCartItem;
-window.selectTip = selectTip;
-window.applyVoucherCode = applyVoucherCode;
-window.addComensalTastingNote = addComensalTastingNote;
-window.openCheckoutModal = openCheckoutModal;
-window.closeCheckoutModal = closeCheckoutModal;
-window.switchPaymentMethod = switchPaymentMethod;
-window.updateCardPreview = updateCardPreview;
-window.submitCheckoutPayment = submitCheckoutPayment;
-window.renderMenuDishes = renderMenuDishes;
-window.setServiceModality = setServiceModality;

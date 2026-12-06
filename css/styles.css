@@ -5,7 +5,8 @@
    Estrictamente sin emojis. Tipografía ceremonial y moderna.
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+/* Remediación VULN-19: Google Fonts se carga desde <head> en index.html con preconnect
+   (se retiró el @import externo, que bloqueaba el renderizado y encadenaba la petición). */
 
 :root {
     --bg-primary: #0f1115;

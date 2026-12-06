@@ -14,6 +14,11 @@
     <meta property="og:type" content="restaurant.restaurant">
 
     <!-- Hoja de Estilos -->
+    <!-- Remediación VULN-19: preconexión a Google Fonts y carga en <head> (antes era un @import bloqueante en styles.css) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -67,14 +72,14 @@
             <!-- Acciones de Cabecera: Perfil VIP y Carrito Comanda -->
             <div class="header-actions">
                 <!-- Botón Perfil Comensal VIP -->
-                <button type="button" class="action-btn" id="comensalBtn" onclick="toggleComensalDrawer(true)" title="Perfil de Comensal y Facturación SAT">
+                <button type="button" class="action-btn" id="comensalBtn" data-action="comensal-open" title="Perfil de Comensal y Facturación SAT">
                     <svg class="icon-svg" viewBox="0 0 24 24">
                         <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
                     </svg>
                 </button>
 
                 <!-- Botón Comanda / Carrito Gourmet -->
-                <button type="button" class="action-btn" id="cartBtn" onclick="toggleCartDrawer(true)" title="Ver Comanda Activa">
+                <button type="button" class="action-btn" id="cartBtn" data-action="cart-open" title="Ver Comanda Activa">
                     <svg class="icon-svg" viewBox="0 0 24 24">
                         <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/>
                     </svg>
@@ -82,7 +87,7 @@
                 </button>
 
                 <!-- Botón de Reserva Rápida -->
-                <button type="button" class="btn-mesa" onclick="toggleCartDrawer(true)">
+                <button type="button" class="btn-mesa" data-action="cart-open">
                     <svg class="icon-svg" viewBox="0 0 24 24">
                         <path d="M8.1 13.34l2.83-2.83L3.91 3.5c-1.56 1.56-1.56 4.09 0 5.66l4.19 4.18zm6.78-1.81c1.53.71 3.68.21 5.27-1.38 1.91-1.91 2.28-4.65.81-6.12-1.46-1.46-4.2-1.1-6.12.81-1.59 1.59-2.09 3.74-1.38 5.27L3.7 19.87l1.41 1.41L12 14.41l6.88 6.88 1.41-1.41L14.88 11.53z"/>
                     </svg>
@@ -109,7 +114,7 @@
             </p>
             <div class="hero-actions">
                 <a href="#menu" class="btn-hero-primary">Consultar Carta en Pesos (MXN)</a>
-                <button type="button" class="btn-hero-secondary" onclick="toggleComensalDrawer(true)">Membresía & Facturación SAT</button>
+                <button type="button" class="btn-hero-secondary" data-action="comensal-open">Membresía & Facturación SAT</button>
             </div>
         </div>
     </section>
@@ -254,7 +259,7 @@
         <div class="modal-content">
             <header class="modal-header">
                 <h3 class="modal-title">Personalización Gastronómica</h3>
-                <button type="button" class="btn-close-modal" onclick="closeDishModal()" title="Cerrar modal">
+                <button type="button" class="btn-close-modal" data-action="dish-close" title="Cerrar modal">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                 </button>
             </header>
@@ -304,7 +309,7 @@
                     <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; display: block;">Precio en Pesos</span>
                     <span class="modal-price-total" id="customModalDishPrice">$0.00 MXN</span>
                 </div>
-                <button type="button" class="btn-confirm-add" onclick="confirmAddCustomDish()">
+                <button type="button" class="btn-confirm-add" data-action="dish-confirm">
                     Agregar a la Comanda
                 </button>
             </footer>
@@ -318,7 +323,7 @@
     <aside class="drawer-panel" id="orderDrawer">
         <header class="drawer-header">
             <h3 class="drawer-title">Comanda Activa</h3>
-            <button type="button" class="btn-close-modal" onclick="toggleCartDrawer(false)" title="Cerrar comanda">
+            <button type="button" class="btn-close-modal" data-action="cart-close" title="Cerrar comanda">
                 <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
             </button>
         </header>
@@ -340,9 +345,9 @@
             <div style="margin-top: 18px;">
                 <span class="tip-label">Modalidad de Servicio</span>
                 <div class="drawer-modality-tabs" id="drawerModalityTabs">
-                    <button type="button" class="drawer-modality-tab active" data-modality="delivery" onclick="setServiceModality('delivery')">A Domicilio</button>
-                    <button type="button" class="drawer-modality-tab" data-modality="dinein" onclick="setServiceModality('dinein')">En Salón</button>
-                    <button type="button" class="drawer-modality-tab" data-modality="pickup" onclick="setServiceModality('pickup')">Para Llevar</button>
+                    <button type="button" class="drawer-modality-tab active" data-modality="delivery" data-action="service-modality">A Domicilio</button>
+                    <button type="button" class="drawer-modality-tab" data-modality="dinein" data-action="service-modality">En Salón</button>
+                    <button type="button" class="drawer-modality-tab" data-modality="pickup" data-action="service-modality">Para Llevar</button>
                 </div>
             </div>
 
@@ -350,17 +355,17 @@
             <div class="tip-section" id="tipSectionWrap">
                 <span class="tip-label">Propina de Servicio Sugerida (CDMX)</span>
                 <div class="tip-buttons-row" id="tipButtonsContainer">
-                    <button type="button" class="tip-btn" onclick="selectTip(0.10, this)">10%</button>
-                    <button type="button" class="tip-btn active" onclick="selectTip(0.15, this)">15% (Sugerida)</button>
-                    <button type="button" class="tip-btn" onclick="selectTip(0.20, this)">20% (Excelente)</button>
-                    <button type="button" class="tip-btn" onclick="selectTip(0.00, this)">0%</button>
+                    <button type="button" class="tip-btn" data-action="tip" data-tip="0.10">10%</button>
+                    <button type="button" class="tip-btn active" data-action="tip" data-tip="0.15">15% (Sugerida)</button>
+                    <button type="button" class="tip-btn" data-action="tip" data-tip="0.20">20% (Excelente)</button>
+                    <button type="button" class="tip-btn" data-action="tip" data-tip="0.00">0%</button>
                 </div>
             </div>
 
             <!-- Código de Cortesía Institucional -->
             <div class="voucher-form">
                 <input type="text" id="voucherInput" class="voucher-input" placeholder="Código de cortesía (ej. MAIZ10)">
-                <button type="button" class="btn-apply-voucher" onclick="applyVoucherCode()">Aplicar</button>
+                <button type="button" class="btn-apply-voucher" data-action="voucher-apply">Aplicar</button>
             </div>
         </div>
 
@@ -393,7 +398,7 @@
                 </div>
             </div>
 
-            <button type="button" class="btn-checkout-drawer" onclick="openCheckoutModal()">
+            <button type="button" class="btn-checkout-drawer" data-action="checkout-open">
                 Tramitar Pedido Gourmet (MXN)
             </button>
         </footer>
@@ -406,7 +411,7 @@
     <aside class="drawer-panel" id="comensalDrawer">
         <header class="drawer-header">
             <h3 class="drawer-title">Perfil Comensal de Honor</h3>
-            <button type="button" class="btn-close-modal" onclick="toggleComensalDrawer(false)" title="Cerrar perfil">
+            <button type="button" class="btn-close-modal" data-action="comensal-close" title="Cerrar perfil">
                 <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
             </button>
         </header>
@@ -449,7 +454,7 @@
                 <span class="custom-label">Bitácora de Sabores & Notas Culinarias</span>
                 <div style="display:flex; gap:8px;">
                     <input type="text" id="comensalNoteInput" class="form-control-mestiza" placeholder="Ej: Preferencia de chile habanero tatemado...">
-                    <button type="button" class="btn-mesa" style="padding:0 14px; font-size:11px;" onclick="addComensalTastingNote()">Guardar</button>
+                    <button type="button" class="btn-mesa" style="padding:0 14px; font-size:11px;" data-action="note-add">Guardar</button>
                 </div>
                 <div id="comensalNotesList" style="margin-top: 10px;"></div>
             </div>
@@ -469,7 +474,7 @@
         <div class="modal-content checkout-modal-content">
             <header class="modal-header">
                 <h3 class="modal-title">Tramitación de Comanda Gourmet</h3>
-                <button type="button" class="btn-close-modal" onclick="closeCheckoutModal()" title="Cerrar ventana">
+                <button type="button" class="btn-close-modal" data-action="checkout-close" title="Cerrar ventana">
                     <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                 </button>
             </header>
@@ -477,7 +482,7 @@
             <div class="modal-body">
                 <!-- Sección de Formulario de Pago y Entrega -->
                 <div id="checkoutFormSection">
-                    <form onsubmit="submitCheckoutPayment(event)">
+                    <form id="checkoutForm">
                         <div class="checkout-grid">
                             <!-- Columna Izquierda: Entrega y Método de Pago -->
                             <div>
@@ -486,17 +491,17 @@
                                 </h4>
                                 <!-- Selector de 3 modalidades: Delivery / Comer en Salón / Para Llevar -->
                                 <div class="modality-selector-grid" id="checkoutModalitySelector">
-                                    <div class="modality-card active" data-modality="delivery" onclick="setServiceModality('delivery')">
+                                    <div class="modality-card active" data-modality="delivery" data-action="service-modality">
                                         <svg class="modality-icon" viewBox="0 0 24 24"><path d="M19 7h-3V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
                                         <span class="modality-title">A Domicilio</span>
                                         <span class="modality-desc">Gourmet CDMX (35-45 min)</span>
                                     </div>
-                                    <div class="modality-card" data-modality="dinein" onclick="setServiceModality('dinein')">
+                                    <div class="modality-card" data-modality="dinein" data-action="service-modality">
                                         <svg class="modality-icon" viewBox="0 0 24 24"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/></svg>
                                         <span class="modality-title">Comer en Salón</span>
                                         <span class="modality-desc">Mesa reservada ($0 envío)</span>
                                     </div>
-                                    <div class="modality-card" data-modality="pickup" onclick="setServiceModality('pickup')">
+                                    <div class="modality-card" data-modality="pickup" data-action="service-modality">
                                         <svg class="modality-icon" viewBox="0 0 24 24"><path d="M19 6h-2c0-2.76-2.24-5-5-5S7 3.24 7 6H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-7-3c1.66 0 3 1.34 3 3H9c0-1.66 1.34-3 3-3zm7 17H5V8h14v12zm-7-8c-1.66 0-3-1.34-3-3H7c0 2.76 2.24 5 5 5s5-2.24 5-5h-2c0 1.66-1.34 3-3 3z"/></svg>
                                         <span class="modality-title">Para Llevar</span>
                                         <span class="modality-desc">Recoger en barra ($0 envío)</span>
@@ -614,10 +619,10 @@
                                     2. Pasarela Mexicana de Pago
                                 </h4>
                                 <div class="payment-method-selector">
-                                    <div class="payment-method-opt active" onclick="switchPaymentMethod('card', this)">
+                                    <div class="payment-method-opt active" data-action="payment-method" data-method="card">
                                         <span>Tarjeta Bancaria (Openpay)</span>
                                     </div>
-                                    <div class="payment-method-opt" onclick="switchPaymentMethod('spei', this)">
+                                    <div class="payment-method-opt" data-action="payment-method" data-method="spei">
                                         <span>Transferencia SPEI</span>
                                     </div>
                                 </div>
@@ -626,16 +631,16 @@
                                 <div id="cardPaymentForm">
                                     <div class="form-group-mestiza">
                                         <label>Número de Tarjeta (16 dígitos)</label>
-                                        <input type="text" id="cardNumberInput" class="form-control-mestiza" placeholder="•••• •••• •••• ••••" maxlength="19" inputmode="numeric" autocomplete="cc-number" oninput="updateCardPreview()" required>
+                                        <input type="text" id="cardNumberInput" class="form-control-mestiza" placeholder="•••• •••• •••• ••••" maxlength="19" inputmode="numeric" autocomplete="cc-number" required>
                                     </div>
                                     <div class="form-group-mestiza">
                                         <label>Nombre del Tarjetahabiente</label>
-                                        <input type="text" id="cardHolderInput" class="form-control-mestiza" placeholder="NOMBRE DEL TITULAR" autocomplete="cc-name" oninput="updateCardPreview()" required>
+                                        <input type="text" id="cardHolderInput" class="form-control-mestiza" placeholder="NOMBRE DEL TITULAR" autocomplete="cc-name" required>
                                     </div>
                                     <div class="form-row-two">
                                         <div class="form-group-mestiza">
                                             <label>Vencimiento (MM/AA)</label>
-                                            <input type="text" id="cardExpInput" class="form-control-mestiza" placeholder="MM/AA" maxlength="5" autocomplete="cc-exp" oninput="updateCardPreview()" required>
+                                            <input type="text" id="cardExpInput" class="form-control-mestiza" placeholder="MM/AA" maxlength="5" autocomplete="cc-exp" required>
                                         </div>
                                         <div class="form-group-mestiza">
                                             <label>CVC / CVV</label>
@@ -719,7 +724,7 @@
                         <!-- Inyectado vía app.js -->
                     </div>
 
-                    <button type="button" class="btn-hero-primary" onclick="closeCheckoutModal()">
+                    <button type="button" class="btn-hero-primary" data-action="checkout-close">
                         Volver a la Carta Gastronómica
                     </button>
                 </div>
@@ -758,7 +763,7 @@
                     <li><a href="#menu">Carta de Temporada (MXN)</a></li>
                     <li><a href="#maices">Variedades de Maíz Nativo</a></li>
                     <li><a href="#manifiesto">Manifiesto de la Milpa</a></li>
-                    <li><a href="javascript:void(0)" onclick="toggleComensalDrawer(true)">Mesa del Comensal VIP</a></li>
+                    <li><a href="#" data-action="comensal-open">Mesa del Comensal VIP</a></li>
                 </ul>
             </div>
 
