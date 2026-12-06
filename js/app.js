@@ -703,8 +703,7 @@ function selectTip(percent, el) {
 }
 
 /**
- * Valida y aplica un cupón de cortesía institucional.
- * Vulnerabilidad didáctica CWE-367: Cupón CORTESIA100 otorga 100% de descuento en el cliente.
+ * Remediación VULN-09: validación defensiva en el cliente y restricción de descuentos excesivos.
  */
 function applyVoucherCode() {
     var input = document.getElementById('voucherInput');
@@ -716,9 +715,17 @@ function applyVoucherCode() {
         return;
     }
 
-    if (MESTIZA_PROMO_VOUCHERS[code]) {
-        appliedVoucher = MESTIZA_PROMO_VOUCHERS[code];
-        showMestizaToast('Cortesía aplicada: ' + appliedVoucher.description);
+    if (MESTIZA_PROMO_VOUCHERS && MESTIZA_PROMO_VOUCHERS[code]) {
+        var voucher = MESTIZA_PROMO_VOUCHERS[code];
+
+        // Regla de contención VULN-09: bloquear cupones del 100% o que superen el límite operativo del 30%
+        if (voucher.discount >= 1.0 || voucher.discount > 0.30) {
+            showMestizaToast('El cupón excede el porcentaje de descuento permitido');
+            return;
+        }
+
+        appliedVoucher = voucher;
+        showMestizaToast('Cortesía aplicada: ' + escapeHtml(appliedVoucher.description));
         input.value = '';
         renderCartDrawer();
     } else {

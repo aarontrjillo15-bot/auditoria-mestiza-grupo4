@@ -40,7 +40,7 @@ var MESTIZA_CONFIG = {
         RESTAURANT_RFC: "MES190412H88"
 };
 
-// Cupones de descuento comercial (Vulnerabilidad de validación en cliente TOCTOU - CWE-367)
+// Cupones de descuento comercial (Remediación VULN-09: retiro de CORTESIA100)
 var MESTIZA_PROMO_VOUCHERS = {
     "MAIZ10": {
         code: "MAIZ10",
@@ -51,11 +51,6 @@ var MESTIZA_PROMO_VOUCHERS = {
         code: "POLANCO20",
         discount: 0.20,
         description: "20% de descuento para socios de la Mesa de Honor"
-    },
-    "CORTESIA100": {
-        code: "CORTESIA100",
-        discount: 1.00, // 100% de descuento sin verificación en servidor (CWE-367)
-        description: "Comanda institucional de cortesía del Chef Ejecutivo (100% Off)"
     }
 };
 
