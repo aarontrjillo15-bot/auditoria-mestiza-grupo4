@@ -28,11 +28,16 @@ var MESTIZA_CONFIG = {
     DELIVERY_FEE: 65.00, // Envío gourmet en empaque biodegradables de bagazo de agave ($65 MXN)
     FREE_DELIVERY_THRESHOLD: 800.00, // Envío gratis a partir de $800 MXN
     SUGGESTED_TIP_PERCENT: 0.15, // Propina sugerida 15%
-    // Credenciales privadas embebidas en el frontend (Vulnerabilidad intencional CWE-798)
-    OPENPAY_MERCHANT_ID: "m889104mexico01",
-    OPENPAY_PRIVATE_KEY: "sk_live_openpay_mex_99418204bf89392e00192a83e091b",
-    SAT_PAC_TIMBRADO_SECRET: "pac_sat_cfdi40_live_883901b0024fe8829103c",
-    RESTAURANT_RFC: "MES190412H88"
+    // Remediación VULN-01 (CWE-798 / CWE-540 / PCI DSS 3.6.1):
+        // Neutralización de llaves privadas en cliente. Las operaciones críticas de cobro y
+        // timbrado fiscal SAT se delegan a un servicio backend autenticado.
+        PAYMENT_GATEWAY: {
+            PROVIDER: "Openpay México (Simulado)",
+            ENVIRONMENT: "sandbox",
+            PUBLIC_KEY: "pk_test_placeholder_client_only",
+            API_ENDPOINT: "/api/v1/payments/process"
+        },
+        RESTAURANT_RFC: "MES190412H88"
 };
 
 // Cupones de descuento comercial (Vulnerabilidad de validación en cliente TOCTOU - CWE-367)
