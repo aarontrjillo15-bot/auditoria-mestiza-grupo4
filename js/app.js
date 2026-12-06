@@ -26,6 +26,20 @@ var currentSelection = {
 };
 
 /**
+ * Remediación NEW-03 (CWE-670): utilitario de escape HTML en ámbito global,
+ * compartido por renderCartDrawer y submitCheckoutPayment (CWE-79 / CWE-116).
+ */
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/**
  * Alterna la modalidad de servicio: 'delivery' (A Domicilio), 'dinein' (En Salón), 'pickup' (Para Llevar).
  */
 function setServiceModality(modality) {
@@ -96,39 +110,42 @@ function initCartFromStorage() {
 
             if (Array.isArray(rawCart)) {
                 rawCart.forEach(function (rawItem) {
-                    if (!rawItem || typeof rawItem.id !== 'string') return;
+                    if (!rawItem || typeof rawItem !== 'object') return;
+
+                    // Esquema unificado: confirmAddCustomDish guarda dishId; se acepta id por compatibilidad
+                    var rawId = rawItem.dishId || rawItem.id;
+                    if (rawId === undefined || rawId === null) return;
+                    rawId = String(rawId);
 
                     // Buscar el platillo en el catálogo oficial
                     var catalogDish = MESTIZA_MENU.find(function (d) {
-                        return d.id === rawItem.id;
+                        return String(d.id) === rawId;
                     });
+                    if (!catalogDish) return;
 
-                    if (catalogDish) {
-                        // Forzar cantidad entera en rango válido (1 a 99)
-                        var safeQty = parseInt(rawItem.quantity, 10);
-                        if (isNaN(safeQty) || safeQty < 1) safeQty = 1;
-                        if (safeQty > 99) safeQty = 99;
+                    // Forzar cantidad entera en rango válido (1 a 99)
+                    var safeQty = parseInt(rawItem.quantity, 10);
+                    if (isNaN(safeQty) || safeQty < 1) safeQty = 1;
+                    if (safeQty > 99) safeQty = 99;
 
-                        // Listas blancas de opciones válidas
-                        var validCorns = ['Maíz Azul Nativo', 'Maíz Amarillo Criollo', 'Maíz Rojo Cacahuazintle'];
-                        var safeCorn = validCorns.indexOf(rawItem.corn) !== -1 ? rawItem.corn : validCorns[0];
+                    // Listas blancas dinámicas: opciones declaradas por el propio platillo en el catálogo
+                    var options = catalogDish.customOptions || {};
+                    var pickOption = function (value, allowed) {
+                        if (!Array.isArray(allowed) || allowed.length === 0) return '';
+                        return allowed.indexOf(value) !== -1 ? value : allowed[0];
+                    };
 
-                        var validSalsas = ['Salsa de Chile Pasilla y Piloncillo', 'Pipián Verde de Pepita de Calabaza', 'Salsa de Habanero Tatemado con Cenizas'];
-                        var safeSalsa = validSalsas.indexOf(rawItem.salsa) !== -1 ? rawItem.salsa : validSalsas[0];
-
-                        var validDoneness = ['Término Medio (Recomendado)', 'Tres Cuartos', 'Bien Cocido'];
-                        var safeDoneness = validDoneness.indexOf(rawItem.doneness) !== -1 ? rawItem.doneness : validDoneness[0];
-
-                        mestizaCart.push({
-                            id: catalogDish.id,
-                            name: catalogDish.name,
-                            price: catalogDish.price,
-                            quantity: safeQty,
-                            corn: safeCorn,
-                            salsa: safeSalsa,
-                            doneness: safeDoneness
-                        });
-                    }
+                    mestizaCart.push({
+                        dishId: catalogDish.id,
+                        name: catalogDish.name,
+                        priceMXN: Number(catalogDish.priceMXN) || 0,
+                        quantity: safeQty,
+                        corn: pickOption(rawItem.corn, options.cornVarieties),
+                        salsa: pickOption(rawItem.salsa, options.salsas),
+                        doneness: pickOption(rawItem.doneness, options.doneness),
+                        specialNotes: typeof rawItem.specialNotes === 'string' ? rawItem.specialNotes.trim().slice(0, 300) : '',
+                        image: catalogDish.image || ''
+                    });
                 });
             }
         }
@@ -464,8 +481,10 @@ function confirmAddCustomDish() {
     mestizaCart.push(cartItem);
     persistCart();
     updateCartBadge();
+    // Remediación NEW-04 (CWE-476): conservar el nombre antes de que closeDishModal() anule currentCustomizingDish
+    var dishName = currentCustomizingDish.name;
     closeDishModal();
-    showMestizaToast('Agregado a la comanda: ' + currentCustomizingDish.name);
+    showMestizaToast('Agregado a la comanda: ' + dishName);
     renderCartDrawer();
 }
 
@@ -546,24 +565,24 @@ function renderCartDrawer() {
     mestizaCart.forEach(function (item, index) {
         // Remediación VULN-08: Cálculo de subtotal con cantidad forzada a entero y precio numérico
         var itemQty = parseInt(item.quantity, 10) || 1;
-        var itemPrice = typeof item.price === 'number' ? item.price : 0;
+        var itemPrice = Number(item.priceMXN) || 0;
         var itemTotal = itemPrice * itemQty;
         subtotal += itemTotal;
 
         // Remediación VULN-03 (DOM XSS): Escapado contextual riguroso de todas las propiedades
-        var safeCorn = escapeReceiptHtml(item.corn || '');
-        var safeSalsa = escapeReceiptHtml(item.salsa || '');
+        var safeCorn = escapeHtml(item.corn || '');
+        var safeSalsa = escapeHtml(item.salsa || '');
         var customDetails = safeCorn + ' • ' + safeSalsa;
 
         if (item.doneness && item.doneness.length > 0) {
-            customDetails += ' • ' + escapeReceiptHtml(item.doneness);
+            customDetails += ' • ' + escapeHtml(item.doneness);
         }
         if (item.specialNotes && item.specialNotes.length > 0) {
-            customDetails += '<br><span style="color:var(--text-secondary); font-style:italic;">Nota al Chef: ' + escapeReceiptHtml(item.specialNotes) + '</span>';
+            customDetails += '<br><span style="color:var(--text-secondary); font-style:italic;">Nota al Chef: ' + escapeHtml(item.specialNotes) + '</span>';
         }
 
-        var safeName = escapeReceiptHtml(item.name || 'Platillo');
-        var safeImg = escapeReceiptHtml(item.image || 'assets/img/platillos/default.jpg');
+        var safeName = escapeHtml(item.name || 'Platillo');
+        var safeImg = escapeHtml(item.image || '');
 
         html += '<div class="cart-item-card">';
         html += '  <img src="' + safeImg + '" alt="' + safeName + '" class="cart-item-img" />';
@@ -951,17 +970,9 @@ function submitCheckoutPayment(e) {
         console.warn('[MESTIZA] No se pudo guardar el recibo local.');
     }
 
-    // Remediación XSS en el recibo (CWE-79): escapar datos del comensal antes de usarlos en HTML
-    var escapeReceiptHtml = function (value) {
-        return String(value == null ? '' : value)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    };
-    var safeName = escapeReceiptHtml(name);
-    var safeRfc = escapeReceiptHtml(rfc);
+    // Remediación XSS en el recibo (CWE-79): escapar datos del comensal con el utilitario global escapeHtml
+    var safeName = escapeHtml(name);
+    var safeRfc = escapeHtml(rfc);
 
     // Mostrar pantalla de confirmación gastronómica y timbrado SAT
     var formSection = document.getElementById('checkoutFormSection');
@@ -975,34 +986,34 @@ function submitCheckoutPayment(e) {
         if (ticketEl) {
             // Remediación VULN-06 (CWE-79 DOM XSS): Escapado contextual exhaustivo en el ticket
             var itemsSummary = mestizaCart.map(function (it) {
-                return escapeReceiptHtml(it.quantity) + 'x ' + 
-                       escapeReceiptHtml(it.name) + ' (' + 
-                       escapeReceiptHtml(it.corn) + ')';
+                return escapeHtml(it.quantity) + 'x ' + 
+                       escapeHtml(it.name) + ' (' + 
+                       escapeHtml(it.corn) + ')';
             }).join('<br>');
 
             var modalityInfoHtml = '';
             if (serviceModality === 'delivery') {
                 modalityInfoHtml = '' +
                     '<p><strong>Modalidad:</strong> <span class="service-badge-pill delivery">A Domicilio CDMX</span></p>' +
-                    '<p><strong>Destino de Entrega:</strong> ' + escapeReceiptHtml(serviceDetails.address) + '</p>' +
-                    '<p><strong>Referencias:</strong> ' + escapeReceiptHtml(serviceDetails.references || 'Sin referencias adicionales') + '</p>' +
+                    '<p><strong>Destino de Entrega:</strong> ' + escapeHtml(serviceDetails.address) + '</p>' +
+                    '<p><strong>Referencias:</strong> ' + escapeHtml(serviceDetails.references || 'Sin referencias adicionales') + '</p>' +
                     '<p><strong>Tiempo estimado:</strong> 35 - 45 min con chofer privado</p>';
             } else if (serviceModality === 'dinein') {
                 modalityInfoHtml = '' +
                     '<p><strong>Modalidad:</strong> <span class="service-badge-pill dinein">Comer en Salón / Mesa</span></p>' +
-                    '<p><strong>Sucursal & Salón:</strong> ' + escapeReceiptHtml(serviceDetails.location) + '</p>' +
-                    '<p><strong>Mesa Reservada:</strong> ' + escapeReceiptHtml(serviceDetails.guests) + ' • Llegada: ' + escapeReceiptHtml(serviceDetails.time) + '</p>' +
+                    '<p><strong>Sucursal & Salón:</strong> ' + escapeHtml(serviceDetails.location) + '</p>' +
+                    '<p><strong>Mesa Reservada:</strong> ' + escapeHtml(serviceDetails.guests) + ' • Llegada: ' + escapeHtml(serviceDetails.time) + '</p>' +
                     '<p><strong>Atención:</strong> Mayordomía y comal de leña listos a su llegada</p>';
             } else {
                 modalityInfoHtml = '' +
                     '<p><strong>Modalidad:</strong> <span class="service-badge-pill pickup">Para Llevar (Pick-up)</span></p>' +
-                    '<p><strong>Punto de Recolección:</strong> Barra de ' + escapeReceiptHtml(serviceDetails.location) + '</p>' +
-                    '<p><strong>Tiempo Estimado:</strong> ' + escapeReceiptHtml(serviceDetails.readyIn) + '</p>';
+                    '<p><strong>Punto de Recolección:</strong> Barra de ' + escapeHtml(serviceDetails.location) + '</p>' +
+                    '<p><strong>Tiempo Estimado:</strong> ' + escapeHtml(serviceDetails.readyIn) + '</p>';
             }
 
             ticketEl.innerHTML = '' +
-                '<p><strong>Folio de Comanda:</strong> ' + escapeReceiptHtml(randomFolio) + '</p>' +
-                '<p><strong>UUID Fiscal SAT CFDI 4.0:</strong> ' + escapeReceiptHtml(satUuid) + '</p>' +
+                '<p><strong>Folio de Comanda:</strong> ' + escapeHtml(randomFolio) + '</p>' +
+                '<p><strong>UUID Fiscal SAT CFDI 4.0:</strong> ' + escapeHtml(satUuid) + '</p>' +
                 '<p><strong>Comensal:</strong> ' + safeName + ' (RFC: ' + safeRfc + ')</p>' +
                 modalityInfoHtml +
                 '<hr style="border:0; border-top:1px dashed var(--border-subtle); margin:10px 0;">' +
