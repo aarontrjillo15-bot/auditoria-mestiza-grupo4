@@ -284,12 +284,16 @@ function renderMenuDishes(category, query) {
             spiceDotsHtml += '<span class="' + activeClass + '"></span>';
         }
 
-        html += '<article class="dish-card" data-dish-id="' + dish.id + '">';
+        // Remediación VULN-13 (CWE-79 / CWE-116): codificación contextual de todos los campos del catálogo
+        var safeId = escapeHtml(dish.id);
+        var safeName = escapeHtml(dish.name);
+
+        html += '<article class="dish-card" data-dish-id="' + safeId + '">';
         html += '  <div class="dish-img-wrap">';
-        html += '    <img src="' + dish.image + '" alt="' + dish.name + '" class="dish-img" loading="lazy" />';
+        html += '    <img src="' + escapeHtml(dish.image) + '" alt="' + safeName + '" class="dish-img" loading="lazy" />';
         html += '    <div class="dish-badges">';
-        html += '      <span class="badge-region">' + dish.region + '</span>';
-        html += '      <span class="badge-corn">' + dish.cornType + '</span>';
+        html += '      <span class="badge-region">' + escapeHtml(dish.region) + '</span>';
+        html += '      <span class="badge-corn">' + escapeHtml(dish.cornType) + '</span>';
         html += '    </div>';
         html += '    <div class="dish-spice-meter" title="Intensidad de chile Scoville">';
         html += '      <span style="font-size:10px; text-transform:uppercase; margin-right:2px;">Chile</span> ' + spiceDotsHtml;
@@ -297,21 +301,22 @@ function renderMenuDishes(category, query) {
         html += '  </div>';
 
         html += '  <div class="dish-body">';
-        html += '    <span class="dish-portion">' + dish.portion + '</span>';
-        html += '    <h3 class="dish-name">' + dish.name + '</h3>';
-        html += '    <p class="dish-desc">' + dish.description + '</p>';
+        html += '    <span class="dish-portion">' + escapeHtml(dish.portion) + '</span>';
+        html += '    <h3 class="dish-name">' + safeName + '</h3>';
+        html += '    <p class="dish-desc">' + escapeHtml(dish.description) + '</p>';
 
         html += '    <div class="dish-meta-pair">';
         html += '      <span>Maridaje sugerido:</span>';
-        html += '      <span class="dish-pairing">' + dish.pairingSuggestion + '</span>';
+        html += '      <span class="dish-pairing">' + escapeHtml(dish.pairingSuggestion) + '</span>';
         html += '    </div>';
 
         html += '    <div class="dish-footer">';
         html += '      <div class="dish-price-box">';
         html += '        <span class="dish-currency-label">Precio en Pesos</span>';
-        html += '        <span class="dish-price-val">$' + dish.priceMXN.toFixed(2) + ' <small style="font-size:12px; font-weight:600; color:var(--text-muted);">MXN</small></span>';
+        html += '        <span class="dish-price-val">$' + (Number(dish.priceMXN) || 0).toFixed(2) + ' <small style="font-size:12px; font-weight:600; color:var(--text-muted);">MXN</small></span>';
         html += '      </div>';
-        html += '      <button type="button" class="btn-order-dish" onclick="openDishCustomizer(\'' + dish.id + '\')">';
+        // El id viaja en data-dish-id (escapado) y el manejador inline es estático: sin concatenar datos en JS
+        html += '      <button type="button" class="btn-order-dish" data-dish-id="' + safeId + '" onclick="openDishCustomizer(this.getAttribute(\'data-dish-id\'))">';
         html += '        <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>';
         html += '        Personalizar';
         html += '      </button>';
@@ -348,17 +353,19 @@ function openDishCustomizer(dishId) {
     if (modalImg) modalImg.src = dish.image;
     if (modalTitle) modalTitle.textContent = dish.name;
     if (modalDesc) modalDesc.textContent = dish.portion + ' • ' + dish.region + ' • Maridaje: ' + dish.pairingSuggestion;
-    if (modalPrice) modalPrice.textContent = '$' + dish.priceMXN.toFixed(2) + ' MXN';
+    if (modalPrice) modalPrice.textContent = '$' + (Number(dish.priceMXN) || 0).toFixed(2) + ' MXN';
     if (notesInput) notesInput.value = '';
 
+    // Remediación VULN-13: cada opción guarda su valor en data-value (escapado con escapeHtml) y el
+    // manejador inline es estático; ya no se concatena texto del catálogo dentro de código JavaScript.
     // Poblar opciones de Maíces
     var cornContainer = document.getElementById('cornOptionsContainer');
     if (cornContainer && dish.customOptions && dish.customOptions.cornVarieties) {
         var cornHtml = '';
         dish.customOptions.cornVarieties.forEach(function (corn, idx) {
             var activeClass = (idx === 0) ? 'option-pill active' : 'option-pill';
-            cornHtml += '<div class="' + activeClass + '" onclick="selectCustomCorn(\'' + corn.replace(/'/g, "\\'") + '\', this)">';
-            cornHtml += '  <span class="option-title">' + corn + '</span>';
+            cornHtml += '<div class="' + activeClass + '" data-value="' + escapeHtml(corn) + '" onclick="selectCustomCorn(this.getAttribute(\'data-value\'), this)">';
+            cornHtml += '  <span class="option-title">' + escapeHtml(corn) + '</span>';
             cornHtml += '  <span class="option-desc">Nixtamalización de 14 horas</span>';
             cornHtml += '</div>';
         });
@@ -371,8 +378,8 @@ function openDishCustomizer(dishId) {
         var salsaHtml = '';
         dish.customOptions.salsas.forEach(function (salsa, idx) {
             var activeClass = (idx === 0) ? 'option-pill active' : 'option-pill';
-            salsaHtml += '<div class="' + activeClass + '" onclick="selectCustomSalsa(\'' + salsa.replace(/'/g, "\\'") + '\', this)">';
-            salsaHtml += '  <span class="option-title">' + salsa + '</span>';
+            salsaHtml += '<div class="' + activeClass + '" data-value="' + escapeHtml(salsa) + '" onclick="selectCustomSalsa(this.getAttribute(\'data-value\'), this)">';
+            salsaHtml += '  <span class="option-title">' + escapeHtml(salsa) + '</span>';
             salsaHtml += '  <span class="option-desc">Molcajeteada en piedra volcánica</span>';
             salsaHtml += '</div>';
         });
@@ -388,8 +395,8 @@ function openDishCustomizer(dishId) {
             var donenessHtml = '';
             dish.customOptions.doneness.forEach(function (done, idx) {
                 var activeClass = (idx === 0) ? 'option-pill active' : 'option-pill';
-                donenessHtml += '<div class="' + activeClass + '" onclick="selectCustomDoneness(\'' + done.replace(/'/g, "\\'") + '\', this)">';
-                donenessHtml += '  <span class="option-title">' + done + '</span>';
+                donenessHtml += '<div class="' + activeClass + '" data-value="' + escapeHtml(done) + '" onclick="selectCustomDoneness(this.getAttribute(\'data-value\'), this)">';
+                donenessHtml += '  <span class="option-title">' + escapeHtml(done) + '</span>';
                 donenessHtml += '  <span class="option-desc">Cocción precisa a la leña</span>';
                 donenessHtml += '</div>';
             });
@@ -721,7 +728,7 @@ function applyVoucherCode() {
 
 /**
  * Renderiza el perfil comensal habitual con datos fiscales SAT CFDI 4.0.
- * Vulnerabilidad didáctica CWE-79: Inyección en notas del comensal.
+ * Remediación VULN-13: el historial de pedidos se codifica con escapeHtml antes de usar innerHTML.
  */
 function renderComensalProfile() {
     var memberEl = document.getElementById('comensalMemberId');
@@ -746,13 +753,18 @@ function renderComensalProfile() {
         COMENSAL_PROFILE.orderHistory.forEach(function (order) {
             hHtml += '<div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); padding:12px; margin-bottom:8px; font-size:12px;">';
             hHtml += '  <div style="display:flex; justify-content:space-between; margin-bottom:4px;">';
-            hHtml += '    <strong style="color:var(--maize-gold);">' + order.folio + '</strong>';
-            hHtml += '    <span style="color:var(--text-muted);">' + order.date + '</span>';
+            // Remediación VULN-13 (CWE-79 / CWE-116): escapar folio, fecha, estado y platillos del historial
+            var safeItems = Array.isArray(order.items) ? order.items.map(escapeHtml).join(', ') : '';
+            hHtml += '    <strong style="color:var(--maize-gold);">' + escapeHtml(order.folio || order.id) + '</strong>';
+            hHtml += '    <span style="color:var(--text-muted);">' + escapeHtml(order.date) + '</span>';
             hHtml += '  </div>';
-            hHtml += '  <div style="color:var(--text-secondary); margin-bottom:4px;">' + order.items.join(', ') + '</div>';
+            if (order.status) {
+                hHtml += '  <div style="color:var(--text-muted); margin-bottom:4px;">' + escapeHtml(order.status) + '</div>';
+            }
+            hHtml += '  <div style="color:var(--text-secondary); margin-bottom:4px;">' + safeItems + '</div>';
             hHtml += '  <div style="display:flex; justify-content:space-between; font-weight:700;">';
             hHtml += '    <span>Total Comanda:</span>';
-            hHtml += '    <span style="color:#ffffff;">$' + order.totalMXN.toFixed(2) + ' MXN</span>';
+            hHtml += '    <span style="color:#ffffff;">$' + (Number(order.totalMXN) || 0).toFixed(2) + ' MXN</span>';
             hHtml += '  </div>';
             hHtml += '</div>';
         });
