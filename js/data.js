@@ -54,43 +54,37 @@ var MESTIZA_PROMO_VOUCHERS = {
     }
 };
 
-// Perfil del comensal habitual / Membresía de Mesa Privada (CWE-1061)
+// Perfil de demostración del comensal (CWE-1061)
+// Remediación VULN-11 (CWE-359 / CWE-540): sin PII ni datos fiscales reales en el cliente.
+// El perfil real debe servirse desde el backend tras autenticación.
 var COMENSAL_PROFILE = {
-    memberId: "MES-VIP-774102",
-    fullName: "Lic. Rodrigo Echeverría y Larios",
-    tier: "Comensal de Honor • Mesa del Molino",
-    email: "r.echeverria@corporativo-reforma.mx",
-    phone: "+52 55 5410 8820",
+    memberId: "MES-DEMO-000000",
+    fullName: "Comensal Invitado",
+    tier: "Comensal Invitado",
+    email: "invitado@mestiza.local",
+    phone: "+52 55 0000 0000",
     rfcBilling: {
-        rfc: "ECLR8406158H9",
-        razonSocial: "RODRIGO ECHEVERRIA Y LARIOS",
-        regimenFiscal: "605 - Sueldos y Salarios e Ingresos Asimilados a Salarios",
-        codigoPostalFiscal: "11560",
-        usoCFDI: "G03 - Gastos en general"
+        rfc: "XAXX010101000",
+        razonSocial: "Público en General",
+        regimenFiscal: "616 - Sin obligaciones fiscales",
+        codigoPostalFiscal: "00000",
+        usoCFDI: "S01 - Sin efectos fiscales"
     },
     preferredAddress: {
-        calle: "Campos Elíseos 204, Depto. 902",
-        colonia: "Polanco IV Sección",
-        alcaldia: "Miguel Hidalgo",
-        cp: "11560"
+        calle: "Calle de Demostración 100",
+        colonia: "Centro",
+        alcaldia: "Cuauhtémoc",
+        cp: "00000"
     },
     defaultDeliveryAddress: {
-        street: "Campos Elíseos 204, Depto. 902",
-        colonia: "Polanco, Miguel Hidalgo",
+        street: "Calle de Demostración 100",
+        colonia: "Centro, Cuauhtémoc",
         city: "Ciudad de México",
-        postalCode: "11560",
-        reference: "Frente al Bosque de Chapultepec, torre residencial"
+        postalCode: "00000",
+        reference: "Referencia de demostración"
     },
     tastingPreferences: "Tortillas exclusivamente de maíz azul nativo de Tehuacán. Salsas tatemadas en molcajete de piedra volcánica.",
-    savedCards: [
-        {
-            brand: "MASTERCARD BLACK",
-            last4: "9104",
-            expiry: "08/29",
-            cardholder: "RODRIGO ECHEVERRIA",
-            isDefault: true
-        }
-    ],
+    savedCards: [],
     orderHistory: [
         {
             folio: "FOL-MES-941088",

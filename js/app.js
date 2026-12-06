@@ -747,17 +747,29 @@ function renderComensalProfile() {
     var addressEl = document.getElementById('comensalAddress');
     var historyContainer = document.getElementById('comensalOrdersHistory');
 
-    if (memberEl) memberEl.textContent = COMENSAL_PROFILE.memberId;
-    if (nameEl) nameEl.textContent = COMENSAL_PROFILE.fullName;
-    if (tierEl) tierEl.textContent = COMENSAL_PROFILE.tier;
-    if (rfcEl) rfcEl.textContent = COMENSAL_PROFILE.rfcBilling.rfc;
-    if (regimenEl) regimenEl.textContent = COMENSAL_PROFILE.rfcBilling.regimenFiscal;
-    if (cpEl) cpEl.textContent = COMENSAL_PROFILE.rfcBilling.codigoPostalFiscal;
-    if (addressEl) addressEl.textContent = COMENSAL_PROFILE.preferredAddress.calle + ', Col. ' + COMENSAL_PROFILE.preferredAddress.colonia + ', Alc. ' + COMENSAL_PROFILE.preferredAddress.alcaldia + ', CP ' + COMENSAL_PROFILE.preferredAddress.cp;
+    // Remediación VULN-11: lectura defensiva del perfil (puede faltar o venir incompleto del backend)
+    var profile = (typeof COMENSAL_PROFILE !== 'undefined' && COMENSAL_PROFILE) ? COMENSAL_PROFILE : {};
+    var billing = profile.rfcBilling || {};
+    var addr = profile.preferredAddress || {};
 
-    if (historyContainer && COMENSAL_PROFILE.orderHistory) {
+    if (memberEl) memberEl.textContent = profile.memberId || '';
+    if (nameEl) nameEl.textContent = profile.fullName || '';
+    if (tierEl) tierEl.textContent = profile.tier || '';
+    if (rfcEl) rfcEl.textContent = billing.rfc || '';
+    if (regimenEl) regimenEl.textContent = billing.regimenFiscal || '';
+    if (cpEl) cpEl.textContent = billing.codigoPostalFiscal || '';
+    if (addressEl) {
+        addressEl.textContent = [
+            addr.calle || '',
+            addr.colonia ? 'Col. ' + addr.colonia : '',
+            addr.alcaldia ? 'Alc. ' + addr.alcaldia : '',
+            addr.cp ? 'CP ' + addr.cp : ''
+        ].filter(Boolean).join(', ');
+    }
+
+    if (historyContainer && Array.isArray(profile.orderHistory)) {
         var hHtml = '';
-        COMENSAL_PROFILE.orderHistory.forEach(function (order) {
+        profile.orderHistory.forEach(function (order) {
             hHtml += '<div style="background:rgba(255,255,255,0.02); border:1px solid var(--border-subtle); padding:12px; margin-bottom:8px; font-size:12px;">';
             hHtml += '  <div style="display:flex; justify-content:space-between; margin-bottom:4px;">';
             // Remediación VULN-13 (CWE-79 / CWE-116): escapar folio, fecha, estado y platillos del historial
@@ -828,11 +840,15 @@ function openCheckoutModal() {
     var razonSocialField = document.getElementById('checkoutRazonSocial');
     var totalCheckoutSpan = document.getElementById('checkoutTotalDisplay');
 
-    if (nameField) nameField.value = COMENSAL_PROFILE.fullName;
-    if (phoneField) phoneField.value = COMENSAL_PROFILE.phone;
-    if (addressField) addressField.value = COMENSAL_PROFILE.preferredAddress.calle;
-    if (rfcField) rfcField.value = COMENSAL_PROFILE.rfcBilling.rfc;
-    if (razonSocialField) razonSocialField.value = COMENSAL_PROFILE.rfcBilling.razonSocial;
+    // Remediación VULN-11: precarga defensiva con el perfil de demostración (sin PII real)
+    var profile = (typeof COMENSAL_PROFILE !== 'undefined' && COMENSAL_PROFILE) ? COMENSAL_PROFILE : {};
+    var billing = profile.rfcBilling || {};
+    var addr = profile.preferredAddress || {};
+    if (nameField) nameField.value = profile.fullName || '';
+    if (phoneField) phoneField.value = profile.phone || '';
+    if (addressField) addressField.value = addr.calle || '';
+    if (rfcField) rfcField.value = billing.rfc || '';
+    if (razonSocialField) razonSocialField.value = billing.razonSocial || '';
     if (totalCheckoutSpan) totalCheckoutSpan.textContent = '$' + (window.mestizaOrderTotal || 0).toFixed(2) + ' MXN';
 
     // Sincronizar la modalidad seleccionada
@@ -899,10 +915,10 @@ function updateCardPreview() {
         numDisplay.textContent = val.length > 0 ? val.replace(/(.{4})/g, '$1 ').trim() : '•••• •••• •••• ••••';
     }
     if (nameInput && nameDisplay) {
-        nameDisplay.textContent = nameInput.value.length > 0 ? nameInput.value.toUpperCase() : 'LIC. RODRIGO ECHEVERRIA';
+        nameDisplay.textContent = nameInput.value.length > 0 ? nameInput.value.toUpperCase() : 'NOMBRE DEL TITULAR';
     }
     if (expInput && expDisplay) {
-        expDisplay.textContent = expInput.value.length > 0 ? expInput.value : '12/28';
+        expDisplay.textContent = expInput.value.length > 0 ? expInput.value : 'MM/AA';
     }
 }
 
