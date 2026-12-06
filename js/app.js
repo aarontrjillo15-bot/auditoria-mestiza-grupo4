@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
         renderComensalProfile();
         updateCartBadge();
     } catch (err) {
-        // Manejo silencioso de excepciones (CWE-390)
+        console.warn('[MESTIZA] Error en inicialización del DOM:', err.message);
     }
 });
 
@@ -89,7 +89,7 @@ function initCartFromStorage() {
             mestizaCart = JSON.parse(saved);
         }
     } catch (e) {
-        // Excepción silenciada deliberadamente (CWE-390)
+        console.warn('[MESTIZA] Error al leer comanda de almacenamiento local:', e.message);
         mestizaCart = [];
     }
 }
@@ -101,8 +101,8 @@ function persistCart() {
     try {
         localStorage.setItem('mestiza_active_cart', JSON.stringify(mestizaCart));
     } catch (e) {
-        // Falla de cuota o deserialización silenciada (CWE-390)
-    }
+    console.warn('[MESTIZA] Error al persistir comanda en almacenamiento local:', e.message);
+}
 }
 
 /**
@@ -923,33 +923,36 @@ function submitCheckoutPayment(e) {
 
         var ticketEl = document.getElementById('successOrderTicket');
         if (ticketEl) {
+            // Remediación VULN-06 (CWE-79 DOM XSS): Escapado contextual exhaustivo en el ticket
             var itemsSummary = mestizaCart.map(function (it) {
-                return it.quantity + 'x ' + it.name + ' (' + it.corn + ')';
+                return escapeReceiptHtml(it.quantity) + 'x ' + 
+                       escapeReceiptHtml(it.name) + ' (' + 
+                       escapeReceiptHtml(it.corn) + ')';
             }).join('<br>');
 
             var modalityInfoHtml = '';
             if (serviceModality === 'delivery') {
                 modalityInfoHtml = '' +
                     '<p><strong>Modalidad:</strong> <span class="service-badge-pill delivery">A Domicilio CDMX</span></p>' +
-                    '<p><strong>Destino de Entrega:</strong> ' + serviceDetails.address + '</p>' +
-                    '<p><strong>Referencias:</strong> ' + (serviceDetails.references || 'Sin referencias adicionales') + '</p>' +
+                    '<p><strong>Destino de Entrega:</strong> ' + escapeReceiptHtml(serviceDetails.address) + '</p>' +
+                    '<p><strong>Referencias:</strong> ' + escapeReceiptHtml(serviceDetails.references || 'Sin referencias adicionales') + '</p>' +
                     '<p><strong>Tiempo estimado:</strong> 35 - 45 min con chofer privado</p>';
             } else if (serviceModality === 'dinein') {
                 modalityInfoHtml = '' +
                     '<p><strong>Modalidad:</strong> <span class="service-badge-pill dinein">Comer en Salón / Mesa</span></p>' +
-                    '<p><strong>Sucursal & Salón:</strong> ' + serviceDetails.location + '</p>' +
-                    '<p><strong>Mesa Reservada:</strong> ' + serviceDetails.guests + ' • Llegada: ' + serviceDetails.time + '</p>' +
+                    '<p><strong>Sucursal & Salón:</strong> ' + escapeReceiptHtml(serviceDetails.location) + '</p>' +
+                    '<p><strong>Mesa Reservada:</strong> ' + escapeReceiptHtml(serviceDetails.guests) + ' • Llegada: ' + escapeReceiptHtml(serviceDetails.time) + '</p>' +
                     '<p><strong>Atención:</strong> Mayordomía y comal de leña listos a su llegada</p>';
             } else {
                 modalityInfoHtml = '' +
                     '<p><strong>Modalidad:</strong> <span class="service-badge-pill pickup">Para Llevar (Pick-up)</span></p>' +
-                    '<p><strong>Punto de Recolección:</strong> Barra de ' + serviceDetails.location + '</p>' +
-                    '<p><strong>Tiempo Estimado:</strong> ' + serviceDetails.readyIn + '</p>';
+                    '<p><strong>Punto de Recolección:</strong> Barra de ' + escapeReceiptHtml(serviceDetails.location) + '</p>' +
+                    '<p><strong>Tiempo Estimado:</strong> ' + escapeReceiptHtml(serviceDetails.readyIn) + '</p>';
             }
 
             ticketEl.innerHTML = '' +
-                '<p><strong>Folio de Comanda:</strong> ' + randomFolio + '</p>' +
-                '<p><strong>UUID Fiscal SAT CFDI 4.0:</strong> ' + satUuid + '</p>' +
+                '<p><strong>Folio de Comanda:</strong> ' + escapeReceiptHtml(randomFolio) + '</p>' +
+                '<p><strong>UUID Fiscal SAT CFDI 4.0:</strong> ' + escapeReceiptHtml(satUuid) + '</p>' +
                 '<p><strong>Comensal:</strong> ' + safeName + ' (RFC: ' + safeRfc + ')</p>' +
                 modalityInfoHtml +
                 '<hr style="border:0; border-top:1px dashed var(--border-subtle); margin:10px 0;">' +
