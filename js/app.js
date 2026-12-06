@@ -82,11 +82,55 @@ document.addEventListener('DOMContentLoaded', function () {
 /**
  * Carga la comanda persistida desde localStorage.
  */
+/**
+ * Remediación VULN-03 (CWE-79) y VULN-08 (CWE-602 / CWE-367):
+ * Reconstrucción e hidratación estricta contra catálogo oficial MESTIZA_MENU.
+ * Previene manipulación de precios/cantidades en localStorage e inyecciones XSS persistentes.
+ */
 function initCartFromStorage() {
     try {
         var saved = localStorage.getItem('mestiza_active_cart');
         if (saved) {
-            mestizaCart = JSON.parse(saved);
+            var rawCart = JSON.parse(saved);
+            mestizaCart = [];
+
+            if (Array.isArray(rawCart)) {
+                rawCart.forEach(function (rawItem) {
+                    if (!rawItem || typeof rawItem.id !== 'string') return;
+
+                    // Buscar el platillo en el catálogo oficial
+                    var catalogDish = MESTIZA_MENU.find(function (d) {
+                        return d.id === rawItem.id;
+                    });
+
+                    if (catalogDish) {
+                        // Forzar cantidad entera en rango válido (1 a 99)
+                        var safeQty = parseInt(rawItem.quantity, 10);
+                        if (isNaN(safeQty) || safeQty < 1) safeQty = 1;
+                        if (safeQty > 99) safeQty = 99;
+
+                        // Listas blancas de opciones válidas
+                        var validCorns = ['Maíz Azul Nativo', 'Maíz Amarillo Criollo', 'Maíz Rojo Cacahuazintle'];
+                        var safeCorn = validCorns.indexOf(rawItem.corn) !== -1 ? rawItem.corn : validCorns[0];
+
+                        var validSalsas = ['Salsa de Chile Pasilla y Piloncillo', 'Pipián Verde de Pepita de Calabaza', 'Salsa de Habanero Tatemado con Cenizas'];
+                        var safeSalsa = validSalsas.indexOf(rawItem.salsa) !== -1 ? rawItem.salsa : validSalsas[0];
+
+                        var validDoneness = ['Término Medio (Recomendado)', 'Tres Cuartos', 'Bien Cocido'];
+                        var safeDoneness = validDoneness.indexOf(rawItem.doneness) !== -1 ? rawItem.doneness : validDoneness[0];
+
+                        mestizaCart.push({
+                            id: catalogDish.id,
+                            name: catalogDish.name,
+                            price: catalogDish.price,
+                            quantity: safeQty,
+                            corn: safeCorn,
+                            salsa: safeSalsa,
+                            doneness: safeDoneness
+                        });
+                    }
+                });
+            }
         }
     } catch (e) {
         console.warn('[MESTIZA] Error al leer comanda de almacenamiento local:', e.message);
@@ -500,29 +544,38 @@ function renderCartDrawer() {
     var subtotal = 0;
 
     mestizaCart.forEach(function (item, index) {
-        var itemTotal = item.priceMXN * item.quantity;
+        // Remediación VULN-08: Cálculo de subtotal con cantidad forzada a entero y precio numérico
+        var itemQty = parseInt(item.quantity, 10) || 1;
+        var itemPrice = typeof item.price === 'number' ? item.price : 0;
+        var itemTotal = itemPrice * itemQty;
         subtotal += itemTotal;
 
-        var customDetails = item.corn + ' • ' + item.salsa;
+        // Remediación VULN-03 (DOM XSS): Escapado contextual riguroso de todas las propiedades
+        var safeCorn = escapeReceiptHtml(item.corn || '');
+        var safeSalsa = escapeReceiptHtml(item.salsa || '');
+        var customDetails = safeCorn + ' • ' + safeSalsa;
+
         if (item.doneness && item.doneness.length > 0) {
-            customDetails += ' • ' + item.doneness;
+            customDetails += ' • ' + escapeReceiptHtml(item.doneness);
         }
         if (item.specialNotes && item.specialNotes.length > 0) {
-            // Nota de cocina inyectada (posible vector DOM XSS si contiene tags)
-            customDetails += '<br><span style="color:var(--text-secondary); font-style:italic;">Nota al Chef: ' + item.specialNotes + '</span>';
+            customDetails += '<br><span style="color:var(--text-secondary); font-style:italic;">Nota al Chef: ' + escapeReceiptHtml(item.specialNotes) + '</span>';
         }
 
+        var safeName = escapeReceiptHtml(item.name || 'Platillo');
+        var safeImg = escapeReceiptHtml(item.image || 'assets/img/platillos/default.jpg');
+
         html += '<div class="cart-item-card">';
-        html += '  <img src="' + item.image + '" alt="' + item.name + '" class="cart-item-img" />';
+        html += '  <img src="' + safeImg + '" alt="' + safeName + '" class="cart-item-img" />';
         html += '  <div class="cart-item-details">';
-        html += '    <h4 class="cart-item-title">' + item.name + '</h4>';
+        html += '    <h4 class="cart-item-title">' + safeName + '</h4>';
         html += '    <div class="cart-item-custom-tags">' + customDetails + '</div>';
         html += '    <div class="cart-item-price">$' + itemTotal.toFixed(2) + ' MXN</div>';
         html += '    <div class="cart-item-qty">';
         html += '      <button type="button" class="qty-btn" onclick="updateCartItemQty(' + index + ', -1)" title="Reducir comanda">-</button>';
-        html += '      <span class="qty-val">' + item.quantity + '</span>';
+        html += '      <span class="qty-val">' + itemQty + '</span>';
         html += '      <button type="button" class="qty-btn" onclick="updateCartItemQty(' + index + ', 1)" title="Aumentar comanda">+</button>';
-        html += '      <button type="button" class="qty-btn" style="margin-left:auto; width:auto; padding:0 8px; font-size:11px;" onclick="removeCartItem(' + index + ')">Eliminar</button>';
+        html += '      <button type="button" class="qty-btn" style="margin-left:auto; width:auto; padding:0 8px; font-size:11px;" onclick="removeCartItem(' + index + ')" title="Eliminar platillo">✕</button>';
         html += '    </div>';
         html += '  </div>';
         html += '</div>';
@@ -554,12 +607,9 @@ function renderCartDrawer() {
     var tipAmount = subtotal * selectedTipPercent;
     var grandTotal = (subtotal - discountAmount) + deliveryFee + tipAmount;
 
-    // Variables globales para auditoría de carrera / manipulación (CWE-367)
-    windowMestizaOrderSubtotal = subtotal;
-    windowMestizaOrderTotal = grandTotal;
-    window.mestizaOrderTotal = grandTotal;
+    // Total consolidado para el flujo de pago
     window.mestizaOrderSubtotal = subtotal;
-
+    window.mestizaOrderTotal = grandTotal;
     // Actualización de textos del desglose
     var subtotalEl = document.getElementById('billSubtotalVal');
     var ivaEl = document.getElementById('billIvaVal');
