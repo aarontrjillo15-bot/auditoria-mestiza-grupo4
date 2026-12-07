@@ -1006,7 +1006,10 @@ function submitCheckoutPayment(e) {
     }
 
     // Generar Folio de Comanda y UUID Fiscal SAT ficticio
-    var randomFolio = 'FOL-MES-' + Math.floor(100000 + Math.random() * 900000);
+    // Remediación VULN-18 (CWE-338): CSPRNG nativo con crypto.getRandomValues
+    var folioBuffer = new Uint32Array(1);
+    window.crypto.getRandomValues(folioBuffer);
+    var randomFolio = 'FOL-MES-' + (100000 + (folioBuffer[0] % 900000));
     var satUuid = 'SAT-' + ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, function(c) {
         return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16);
     }).toUpperCase();
