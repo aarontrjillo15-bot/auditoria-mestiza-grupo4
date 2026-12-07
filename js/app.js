@@ -1,14 +1,20 @@
-﻿
+﻿/*
+ * Remediación VULN-16 / VULN-08: todo el código vive dentro de un IIFE en modo estricto.
+ * Estado (mestizaCart, appliedVoucher, serviceModality...) y funciones (computeOrderTotals...)
+ * dejan de ser propiedades de window y no pueden leerse ni reemplazarse desde la consola.
+ * Los eventos se atienden por delegación (addEventListener), así que no hace falta exponer nada.
+ */
+(function () {
+'use strict';
 
-// Estado global de la aplicación (CWE-1061: Polución de variables globales)
+
+// Estado de la aplicación (encapsulado en el IIFE, ya no se expone en window)
 var mestizaCart = [];
 var selectedTipPercent = 0.15; // 15% propina sugerida tradicional en restaurantes CDMX
 var appliedVoucher = null;
 var currentCustomizingDish = null;
 var activeCategory = 'all';
 var serviceModality = 'delivery'; // 'delivery' (A Domicilio), 'dinein' (En Salón), 'pickup' (Para Llevar)
-var windowMestizaOrderTotal = 0;
-var windowMestizaOrderSubtotal = 0;
 
 // Opciones seleccionadas temporalmente en el modal de personalización
 var currentSelection = {
@@ -79,14 +85,18 @@ function computeOrderTotals() {
     });
     subtotal = Math.max(subtotal, 0);
 
+    // Remediación VULN-16: lista blanca de modalidad dentro del cálculo; un valor desconocido
+    // se trata como 'delivery' para no omitir nunca la tarifa de envío
+    var modality = MESTIZA_ALLOWED_MODALITIES.indexOf(serviceModality) !== -1 ? serviceModality : 'delivery';
+
     var deliveryFee = 0;
     var deliveryLabel = '$0.00 MXN';
-    if (serviceModality === 'delivery') {
+    if (modality === 'delivery') {
         deliveryFee = (subtotal >= MESTIZA_CONFIG.FREE_DELIVERY_THRESHOLD) ? 0 : MESTIZA_CONFIG.DELIVERY_FEE;
         deliveryLabel = (deliveryFee === 0) ? 'Cortesía de Origen ($0.00)' : '$' + deliveryFee.toFixed(2) + ' MXN';
-    } else if (serviceModality === 'dinein') {
+    } else if (modality === 'dinein') {
         deliveryLabel = 'Mesa en Salón ($0.00)';
-    } else if (serviceModality === 'pickup') {
+    } else if (modality === 'pickup') {
         deliveryLabel = 'Para Llevar / Retiro ($0.00)';
     }
 
@@ -1126,3 +1136,4 @@ function showMestizaToast(msg) {
 // manejadores inline; los eventos se atienden por delegación (handleMestizaAction).
 // ==========================================================================
 
+})();
