@@ -1,16 +1,6 @@
-/**
- * @fileoverview Catálogo gastronómico de alta cocina mexicana, maíces criollos y maridajes ancestrales.
- * Plataforma: MESTIZA — Cocina Mexicana de Origen & Maíces Criollos.
- * Incorpora especificaciones de milpa, nixtamalización, niveles de picante y credenciales de pasarela Openpay / SAT CFDI 4.0.
- * Precios expresados estrictamente en Pesos Mexicanos (MXN).
- * @author Mestiza Gastronomy & Engineering Group CDMX
- * @version 5.2.0
- */
+﻿
 
-/**
- * Remediación VULN-16 (CWE-1061 / CWE-471): congela recursivamente los diccionarios
- * estáticos para que no puedan alterarse desde la consola ni desde otro script.
- */
+
 function deepFreeze(obj) {
     if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
         Object.getOwnPropertyNames(obj).forEach(function (key) {
@@ -476,3 +466,4 @@ const DISHES_CATALOG = deepFreeze([
 // Alias para garantizar compatibilidad con módulos del portal.
 // Remediación VULN-16: const + deepFreeze, no se puede reasignar ni modificar el catálogo.
 const MESTIZA_MENU = DISHES_CATALOG;
+
