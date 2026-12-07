@@ -1,12 +1,6 @@
-/* ==========================================================================
-   MESTIZA — Cocina Mexicana de Origen & Maíces Criollos
-   Hoja de Estilos de Alta Gastronomía Contemporánea
-   Paleta: Basalto Volcánico, Barro Cocido, Maíz Dorado y Epazote
-   Estrictamente sin emojis. Tipografía ceremonial y moderna.
-   ========================================================================== */
+﻿
 
-/* Remediación VULN-19: Google Fonts se carga desde <head> en index.html con preconnect
-   (se retiró el @import externo, que bloqueaba el renderizado y encadenaba la petición). */
+
 
 :root {
     --bg-primary: #0f1115;
@@ -18,7 +12,7 @@
     --border-subtle: rgba(255, 255, 255, 0.07);
     --border-focus: #e2a84b;
 
-    /* Tonos gastronómicos mexicanos */
+    
     --terracotta: #c85a32;
     --terracotta-hover: #db6a40;
     --terracotta-glow: rgba(200, 90, 50, 0.35);
@@ -64,7 +58,7 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* Scrollbar fina de bronce */
+
 ::-webkit-scrollbar {
     width: 8px;
 }
@@ -79,9 +73,7 @@ body {
     background: var(--maize-gold);
 }
 
-/* ==========================================================================
-   BARRA SUPERIOR DE AVISO GASTRONÓMICO CDMX
-   ========================================================================== */
+
 .announcement-bar {
     background: linear-gradient(90deg, #1b130e 0%, #2e1a12 50%, #1b130e 100%);
     border-bottom: 1px solid rgba(226, 168, 75, 0.25);
@@ -122,9 +114,7 @@ body {
     stroke-width: 0;
 }
 
-/* ==========================================================================
-   HEADER PRINCIPAL (.nav-header-flex)
-   ========================================================================== */
+
 .main-header {
     position: sticky;
     top: 0;
@@ -146,7 +136,7 @@ body {
     gap: 24px;
 }
 
-/* Logo */
+
 .brand-container {
     display: flex;
     align-items: center;
@@ -196,7 +186,7 @@ body {
     text-transform: uppercase;
 }
 
-/* Enlaces de Navegación */
+
 .nav-menu {
     display: flex;
     align-items: center;
@@ -235,7 +225,7 @@ body {
     width: 100%;
 }
 
-/* Herramientas de la cabecera */
+
 .header-actions {
     display: flex;
     align-items: center;
@@ -305,9 +295,7 @@ body {
     transform: translateY(-1px);
 }
 
-/* ==========================================================================
-   HERO BANNER DE ALTA COCINA
-   ========================================================================== */
+
 .hero-section {
     position: relative;
     min-height: 85vh;
@@ -414,9 +402,7 @@ body {
     color: var(--maize-gold);
 }
 
-/* ==========================================================================
-   FRANJA DE PILARES ANCESTRALES (Milpa, Nixtamal, Tizne, Maridaje)
-   ========================================================================== */
+
 .pillars-strip {
     background: var(--bg-secondary);
     border-bottom: 1px solid var(--border-subtle);
@@ -470,9 +456,7 @@ body {
     line-height: 1.5;
 }
 
-/* ==========================================================================
-   SECCIÓN DE MENÚ GASTRONÓMICO
-   ========================================================================== */
+
 .menu-section {
     max-width: 1400px;
     margin: 0 auto;
@@ -510,7 +494,7 @@ body {
     line-height: 1.7;
 }
 
-/* Filtros y Buscador */
+
 .menu-controls {
     display: flex;
     flex-direction: column;
@@ -590,7 +574,7 @@ body {
     pointer-events: none;
 }
 
-/* Indicador de búsqueda en vivo (CWE-79 pedagógico) */
+
 .search-feedback {
     margin-top: 12px;
     font-size: 13px;
@@ -598,7 +582,7 @@ body {
     text-align: center;
 }
 
-/* Grid de Platillos */
+
 .dishes-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -800,9 +784,7 @@ body {
     box-shadow: 0 4px 15px rgba(200, 90, 50, 0.4);
 }
 
-/* ==========================================================================
-   SECCIÓN MANIFIESTO Y ORIGEN
-   ========================================================================== */
+
 .origin-manifesto {
     background: radial-gradient(circle at center, #1b202c 0%, #101217 100%);
     border-top: 1px solid var(--border-color);
@@ -864,9 +846,7 @@ body {
     letter-spacing: 0.5px;
 }
 
-/* ==========================================================================
-   MODAL DE PERSONALIZACIÓN DE PLATILLO (#dishModal)
-   ========================================================================== */
+
 .modal-overlay {
     position: fixed;
     top: 0;
@@ -1086,9 +1066,7 @@ body {
     box-shadow: 0 4px 20px rgba(200, 90, 50, 0.45);
 }
 
-/* ==========================================================================
-   DRAWER DE COMANDA / CARRITO GOURMET (#orderDrawer)
-   ========================================================================== */
+
 .drawer-overlay {
     position: fixed;
     top: 0;
@@ -1247,7 +1225,7 @@ body {
     opacity: 0.4;
 }
 
-/* Selector de Propina (Cultura de Servicio CDMX) */
+
 .tip-section {
     margin-top: 24px;
     padding: 16px;
@@ -1294,7 +1272,7 @@ body {
     font-weight: 700;
 }
 
-/* Descuento y Vouchers */
+
 .voucher-form {
     display: flex;
     gap: 8px;
@@ -1334,7 +1312,7 @@ body {
     color: #121418;
 }
 
-/* Desglose Fiscal SAT */
+
 .drawer-footer {
     padding: 24px 28px;
     border-top: 1px solid var(--border-subtle);
@@ -1394,9 +1372,7 @@ body {
     box-shadow: 0 6px 25px rgba(200, 90, 50, 0.6);
 }
 
-/* ==========================================================================
-   DRAWER DE PERFIL DEL COMENSAL VIP (#comensalDrawer)
-   ========================================================================== */
+
 .vip-badge-pill {
     display: inline-block;
     background: rgba(226, 168, 75, 0.15);
@@ -1453,9 +1429,7 @@ body {
     gap: 6px;
 }
 
-/* ==========================================================================
-   MODAL DE CHECKOUT & PAGO MEXICANO (Openpay / SAT CFDI 4.0)
-   ========================================================================== */
+
 .checkout-modal-content {
     max-width: 820px;
 }
@@ -1545,7 +1519,7 @@ body {
     letter-spacing: 0.5px;
 }
 
-/* Tarjeta virtual animada */
+
 .credit-card-preview {
     background: linear-gradient(135deg, #1f232d 0%, #11141b 100%);
     border: 1px solid rgba(226, 168, 75, 0.4);
@@ -1587,7 +1561,7 @@ body {
     font-size: 12px;
 }
 
-/* Pantalla de éxito comanda */
+
 .success-card {
     text-align: center;
     padding: 30px 20px;
@@ -1627,9 +1601,7 @@ body {
     font-size: 13px;
 }
 
-/* ==========================================================================
-   FOOTER CON CERTIFICACIONES & ENLACES DE AUDITORÍA
-   ========================================================================== */
+
 .main-footer {
     background: #0a0b0e;
     border-top: 1px solid var(--border-color);
@@ -1700,9 +1672,7 @@ body {
     color: var(--text-muted);
 }
 
-/* ==========================================================================
-   TOAST NOTIFICATIONS
-   ========================================================================== */
+
 .toast-container {
     position: fixed;
     bottom: 24px;
@@ -1741,9 +1711,7 @@ body {
     }
 }
 
-/* ==========================================================================
-   MODALIDADES DE SERVICIO: DELIVERY / COMER EN SALON / PARA LLEVAR
-   ========================================================================== */
+
 .modality-selector-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1803,7 +1771,7 @@ body {
     line-height: 1.35;
 }
 
-/* Selector de modalidad en el drawer de comanda */
+
 .drawer-modality-tabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1868,3 +1836,120 @@ body {
     border: 1px solid rgba(226, 168, 75, 0.35);
 }
 
+/* ==========================================================================
+   Remediación NEW-06 (CSP estricta, style-src 'self'): clases que sustituyen
+   los atributos style="" que app.js generaba en plantillas de cadenas.
+   ========================================================================== */
+.empty-state-card {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+}
+
+.empty-state-title {
+    font-family: var(--font-heading);
+    font-size: 18px;
+    margin-bottom: 8px;
+}
+
+.empty-state-hint {
+    font-size: 13px;
+}
+
+.chile-icon {
+    font-size: 10px;
+    text-transform: uppercase;
+    margin-right: 2px;
+}
+
+.dish-price-currency {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.cart-item-note {
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+.qty-btn.qty-btn-remove {
+    margin-left: auto;
+    width: auto;
+    padding: 0 8px;
+    font-size: 11px;
+}
+
+.order-history-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-subtle);
+    padding: 12px;
+    margin-bottom: 8px;
+    font-size: 12px;
+}
+
+.order-history-header,
+.order-history-total {
+    display: flex;
+    justify-content: space-between;
+}
+
+.order-history-header {
+    margin-bottom: 4px;
+}
+
+.order-history-total {
+    font-weight: 700;
+}
+
+.order-history-folio {
+    color: var(--maize-gold);
+}
+
+.order-history-date,
+.order-history-status {
+    color: var(--text-muted);
+}
+
+.order-history-status,
+.order-history-items {
+    margin-bottom: 4px;
+}
+
+.order-history-items {
+    color: var(--text-secondary);
+}
+
+.order-history-amount {
+    color: #ffffff;
+}
+
+.comensal-note-item {
+    background: rgba(226, 168, 75, 0.08);
+    border: 1px solid rgba(226, 168, 75, 0.2);
+    padding: 10px;
+    margin-top: 8px;
+    font-size: 12.5px;
+}
+
+.receipt-divider {
+    border: 0;
+    border-top: 1px dashed var(--border-subtle);
+    margin: 10px 0;
+}
+
+.receipt-total-highlight {
+    margin-top: 8px;
+    font-weight: 700;
+    color: var(--maize-gold);
+}
+
+.mestiza-toast .toast-icon {
+    fill: var(--maize-gold);
+}
+
+/* Remediación NEW-05: utilitario de visibilidad (sustituye style="display:none") */
+.is-hidden {
+    display: none !important;
+}
